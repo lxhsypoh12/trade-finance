@@ -492,6 +492,7 @@
 <div id="view-stats-keyproj" style="display:none">
   <div class="header"><span class="back-link" onclick="showView('home')">← 返回主页</span><div class="header-text"><h1>🎯 重点项目进度看板</h1><p>三阶段统计表勾选「纳入重点项目看板」自动汇入 · 进展/障碍由经办随时更新 · 每周五更新、例会展示</p></div></div>
   <div class="stats-container">
+    <div class="stats-actions"><button class="btn-action btn-primary" onclick="KeyProjStats.exportPDF()">📥 导出PDF</button><button class="btn-excel" onclick="KeyProjStats.exportExcel()">📊 导出Excel</button></div>
     <div class="stats-toolbar" id="kp-toolbar"></div>
     <div id="kp-error" style="display:none"></div>
     <h3 class="kp-sec-title">📝 投标重点项目（<span id="kp-bid-count">0</span> 条）</h3>
@@ -2908,10 +2909,28 @@ document.getElementById(stage+'-save-status').style.display='none';
       if(f.trader.length&&r.stage!=='bid'&&f.trader.indexOf(String(r.trader==null?'':r.trader).trim())<0)return false;
       return true;
     },
+    // 当前筛选后的三区数据（时间降序），渲染与 Excel 导出共用，保证所见即所得
+    _filtered(){
+      var rows=this._rows.filter(this.kpMatch.bind(this)),out={};
+      for(var i=0;i<KP_SECS.length;i++){
+        var st=KP_SECS[i][0];
+        out[st]=rows.filter(function(s){return function(r){return r.stage===s}}(st)).sort(function(a,b){return doneTimeVal(b)-doneTimeVal(a)});
+      }
+      return out;
+    },
     _applyFilters(){
-      var rows=this._rows.filter(this.kpMatch.bind(this));
-      for(var i=0;i<KP_SECS.length;i++){this._renderSec(KP_SECS[i][0],KP_SECS[i][1],rows.filter(function(st){return function(r){return r.stage===st}}(KP_SECS[i][0])))}
+      var g=this._filtered();
+      for(var i=0;i<KP_SECS.length;i++){this._renderSec(KP_SECS[i][0],KP_SECS[i][1],g[KP_SECS[i][0]])}
       this._syncSummaries();
+    },
+    // 只读数据列值（渲染与导出单源，2026-11-29 加导出时提取；done 金额列序=利润|收入|待回款|支出）
+    _dataVals(stage,r){
+      if(stage==='bid')return[r.project_name,r.region,r.company,r.biz_type,r.amount,r.time,r.person];
+      if(stage==='win')return[r.project_name,r.region,r.company,r.amount,r.biz_type,r.time,r.person,r.trader];
+      var d=parseDetail(r),iS=0,eS=0,k;
+      if(d){for(k in(d.income||{}))iS+=parseFloat(d.income[k])||0;for(k in(d.expense||{}))eS+=parseFloat(d.expense[k])||0}
+      else{iS=parseFloat(r.actual_revenue||0)||0;eS=parseFloat(r.actual_cost||0)||0}
+      return[r.project_name,r.region,r.company,r.amount,r.biz_type,r.time,r.person,r.trader,effProfit(r).toFixed(2),iS.toFixed(2),pendingReceive(r).toFixed(2),eS.toFixed(2)];
     },
     togglePanel(field){
       var p=document.getElementById('kpfp-'+field);if(!p)return;
@@ -3001,6 +3020,69 @@ document.getElementById(stage+'-save-status').style.display='none';
       var pe=document.getElementById('kput-'+id);
       if(pe){pe.textContent=kpFmtTime(now);pe.style.color=''}
     },
+    // Excel 导出：单文件三段表（区块标题行+表头+数据），随当前筛选所见即所得（对齐发票/财务看板惯例）；纯数字列输出数值便于求和，文本列 xlsText 防注入，BOM 防乱码
+    exportExcel(){
+      var heads={
+        bid:['序号','项目名称','区域','城投公司','业务类型','业务规模(万元)','投标时间','负责人','项目进展','障碍','进展最后更新'],
+        win:['序号','项目名称','区域','城投公司','业务规模(万元)','业务类型','中标时间','负责人','贸易方','项目进展','障碍','进展最后更新'],
+        done:['序号','项目名称','区域','城投公司','业务规模(万元)','业务类型','完成时间','负责人','贸易方','实际利润(万元)','收入合计(万元)','待回款金额(万元)','支出合计(万元)','项目进展','障碍','进展最后更新']
+      };
+      var titles={bid:'📝 投标重点项目',win:'🏆 中标重点项目',done:'✅ 完成重点项目'};
+      var g=this._filtered();
+      var t=new Date(),ds=t.getFullYear()+String(t.getMonth()+1).padStart(2,'0')+String(t.getDate()).padStart(2,'0');
+      var cell=function(v){if(v==null||v==='')return'<td></td>';var s=String(v).trim();if(/^-?\d+(\.\d+)?$/.test(s))return'<td>'+parseFloat(s)+'</td>';return'<td>'+xlsText(v)+'</td>'};
+      var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">';
+      html+='<head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>重点项目进度看板</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head><body>';
+      html+='<table border="1">';
+      for(var s=0;s<KP_SECS.length;s++){
+        var st=KP_SECS[s][0],list=g[st],h=heads[st];
+        html+='<tbody><tr><td colspan="'+h.length+'" style="background:#edf2f7;font-weight:bold">'+titles[st]+'（'+list.length+'条）</td></tr><tr>';
+        for(var i=0;i<h.length;i++)html+='<th style="background:#1e3a5f;color:#fff;font-weight:bold">'+h[i]+'</th>';
+        html+='</tr>';
+        for(var j=0;j<list.length;j++){
+          var r=list[j];
+          html+='<tr><td>'+(j+1)+'</td>';
+          var vals=this._dataVals(st,r);
+          for(var k2=0;k2<vals.length;k2++)html+=cell(vals[k2]);
+          html+=cell(r.progress||'');html+=cell(r.obstacle||'');html+=cell(r.progress_updated_at?kpFmtTime(r.progress_updated_at):'尚未更新');
+          html+='</tr>';
+        }
+        html+='</tbody>';
+      }
+      html+='</table></body></html>';
+      var blob=new Blob([String.fromCharCode(0xfeff)+html],{type:'application/vnd.ms-excel;charset=utf-8'});
+      var url=URL.createObjectURL(blob);
+      var a=document.createElement('a');
+      a.href=url;a.download='重点项目进度看板_'+ds+'.xls';
+      document.body.appendChild(a);a.click();document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    },
+    // PDF 导出：照页面打印（同 Stats.exportPDF 机制）；打印期隐藏按钮/筛选条/错误条，textarea 临时换静态文本防长文截断，500ms 后全部还原
+    exportPDF(){
+      var t=new Date(),ds=t.getFullYear()+String(t.getMonth()+1).padStart(2,'0')+String(t.getDate()).padStart(2,'0');
+      document.title='重点项目进度看板_'+ds;
+      var el=document.getElementById('view-stats-keyproj');
+      var printTitle=document.createElement('h2');
+      printTitle.id='print-kp-title-temp';
+      printTitle.textContent='重点项目进度看板';
+      printTitle.style.cssText='text-align:center;font-size:18px;margin:12px 0 16px;color:#1e3a5f;';
+      el.insertBefore(printTitle,el.firstChild);
+      var btns=el.querySelectorAll('.btn-action,.btn-excel'),hidden=[];
+      for(var i=0;i<btns.length;i++){hidden.push([btns[i],btns[i].style.display]);btns[i].style.display='none'}
+      var tb=document.getElementById('kp-toolbar');
+      if(tb){hidden.push([tb,tb.style.display]);tb.style.display='none'}
+      var er=document.getElementById('kp-error');
+      if(er&&er.style.display!=='none'){hidden.push([er,er.style.display]);er.style.display='none'}
+      var tas=el.querySelectorAll('textarea'),pairs=[];
+      for(var j=0;j<tas.length;j++){var sp=document.createElement('span');sp.textContent=tas[j].value;sp.style.cssText='white-space:pre-wrap;font-size:11px;display:inline-block;width:170px';tas[j].style.display='none';tas[j].parentNode.insertBefore(sp,tas[j].nextSibling);pairs.push([tas[j],sp])}
+      window.print();
+      setTimeout(function(){
+        for(var k=0;k<pairs.length;k++){pairs[k][0].style.display='';if(pairs[k][1].parentNode)pairs[k][1].parentNode.removeChild(pairs[k][1])}
+        for(var m=0;m<hidden.length;m++)hidden[m][0].style.display=hidden[m][1];
+        var pt=document.getElementById('print-kp-title-temp');if(pt)pt.parentNode.removeChild(pt);
+        document.title='贸易金融业务管理系统（Supabase）';
+      },500);
+    },
     async render(){
       await this.load();
       var err=document.getElementById('kp-error');
@@ -3019,15 +3101,8 @@ document.getElementById(stage+'-save-status').style.display='none';
       var tb=document.getElementById('kp-'+stage+'-tbody');if(!tb)return;
       if(!list.length){tb.innerHTML='<tr><td colspan="'+nCols+'" class="empty-hint">暂无重点项目，请在对应阶段统计表勾选「纳入重点项目看板」</td></tr>';return}
       var html='';
-      for(var i=0;i<list.length;i++){var r=list[i];var tds=[];
-        if(stage==='bid'){tds=[r.project_name,r.region,r.company,r.biz_type,r.amount,r.time,r.person]}
-        else if(stage==='win'){tds=[r.project_name,r.region,r.company,r.amount,r.biz_type,r.time,r.person,r.trader]}
-        else{
-          var d=parseDetail(r),iS=0,eS=0,k;
-          if(d){for(k in(d.income||{}))iS+=parseFloat(d.income[k])||0;for(k in(d.expense||{}))eS+=parseFloat(d.expense[k])||0}
-          else{iS=parseFloat(r.actual_revenue||0)||0;eS=parseFloat(r.actual_cost||0)||0}
-          tds=[r.project_name,r.region,r.company,r.amount,r.biz_type,r.time,r.person,r.trader,effProfit(r).toFixed(2),iS.toFixed(2),pendingReceive(r).toFixed(2),eS.toFixed(2)];
-        }
+      for(var i=0;i<list.length;i++){var r=list[i];
+        var tds=this._dataVals(stage,r);
         var row='<tr>';
         for(var j=0;j<tds.length;j++)row+='<td><span class="readonly-cell">'+escHtml(tds[j]==null?'':tds[j])+'</span></td>';
         row+='<td><textarea rows="2" style="width:170px;font-size:11px;padding:4px 6px;border:1px solid #e2e8f0;border-radius:4px" onblur="KeyProjStats.cellSave(\''+escHtml(r.id)+'\',\'progress\',this.value)">'+escHtml(r.progress||'')+'</textarea></td>';
