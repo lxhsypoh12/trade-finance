@@ -149,7 +149,7 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
 - `KeyProjStats.render()` — load→响应非数组（字段未加）时 #kp-error 降级提示「请先执行加列 SQL」→ _buildToolbar＋_applyFilters；三区块（bid/win/done）上下排、区内 doneTimeVal 降序；空区块提示 colspan 10/11/15
 - 只读列：bid 7 列（项目名称/区域/城投公司/业务类型/业务规模/投标时间/负责人）、win 8 列（+贸易方）、done 12 列（+实际利润/收入合计/待回款金额/支出合计，均万元 toFixed(2)；2026-11-28 用户拍板待回款列前移至支出合计前）；**`pendingReceive(r)`** = profit_detail 收入项中 payee[k].verified≠true 的金额合计（没填收款信息=未核对计入），无明细/损坏 JSON 回退 actual_revenue||0
 - `KeyProjStats.cellSave(id,field,value)` — 项目进展/障碍 textarea onblur 保存，PATCH 恰三键 {字段值, progress_updated_at, updated_at}；时间格 `kput-{id}` 原地更新（YYYY-MM-DD HH:mm，空值灰色「尚未更新」），不整表重渲
-- 筛选：区域/城投公司/业务类型/负责人/贸易方五下拉（`_f` 勾选值集），跨字段 AND、字段内 OR；`kpSearch(field,kw)` 输入关键词→「包含 kw」的选项整体设为勾选集（替换式，之后 toggleOpt 手动增减为叠加式）；**贸易方筛选仅作用 win/done 区块（bid 豁免）**；字段空值行在该筛选生效时被滤除；业务类型选项按 BIZ_TYPES 序、其余中文排序、空值不入选项；按钮摘要「首项 等N项」，任一筛选生效显示「✕ 清空筛选」
+- 筛选：区域/城投公司/业务类型/负责人/贸易方五下拉（`_f` 勾选值集），跨字段 AND、字段内 OR；`kpSearch(field,kw)` 输入关键词→「包含 kw」的选项整体设为勾选集（替换式，之后 toggleOpt 手动增减为叠加式）；**贸易方筛选仅作用 win/done 区块（bid 豁免）**；字段空值行在该筛选生效时被滤除；业务类型选项按 BIZ_TYPES 序、其余中文排序、空值不入选项；按钮摘要「首项 等N项」，任一筛选生效显示「✕ 清空筛选」（该按钮静态放在导出按钮行 stats-actions 内、不进筛选工具条——工具条是 space-between 布局，恒 5 个子元素才不会因按钮出现而重排移位，2026-11-29 用户反馈）
 - `KeyProjStats.exportExcel()` / `exportPDF()` — 导出（2026-11-29 用户要求，照完成表模式）：Excel 单文件三段表（📝/🏆/✅ 区块标题行+表头+数据），**随当前筛选所见即所得**（_filtered 与渲染共用），纯数字列输出数值便于求和、文本列 xlsText 防注入、String.fromCharCode(0xfeff) BOM（字面 BOM 在 jsdom Blob.text() 会被规范剥离，验证需查字节层 EF BB BF），文件名 `重点项目进度看板_YYYYMMDD.xls`；PDF 照页面打印（注入标题、隐藏按钮/筛选条/错误条、**textarea 临时换静态 span 防打印截断**、500ms 还原、document.title 复原）
 - 数据列单源：`_dataVals(stage,r)` 由渲染与 Excel 导出共用（防列序漂移，done 金额列序=利润|收入|待回款|支出）
 - 不推送飞书日报

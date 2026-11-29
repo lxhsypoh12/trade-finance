@@ -492,7 +492,7 @@
 <div id="view-stats-keyproj" style="display:none">
   <div class="header"><span class="back-link" onclick="showView('home')">← 返回主页</span><div class="header-text"><h1>🎯 重点项目进度看板</h1><p>三阶段统计表勾选「纳入重点项目看板」自动汇入 · 进展/障碍由经办随时更新 · 每周五更新、例会展示</p></div></div>
   <div class="stats-container">
-    <div class="stats-actions"><button class="btn-action btn-primary" onclick="KeyProjStats.exportPDF()">📥 导出PDF</button><button class="btn-excel" onclick="KeyProjStats.exportExcel()">📊 导出Excel</button></div>
+    <div class="stats-actions"><button class="btn-action btn-primary" onclick="KeyProjStats.exportPDF()">📥 导出PDF</button><button class="btn-excel" onclick="KeyProjStats.exportExcel()">📊 导出Excel</button><button type="button" id="kp-clear-btn" style="display:none;font-size:12px;padding:4px 10px;border:1px solid #e53e3e;color:#e53e3e;border-radius:4px;background:#fff;cursor:pointer" onclick="KeyProjStats.clearFilters()">✕ 清空筛选</button></div>
     <div class="stats-toolbar" id="kp-toolbar"></div>
     <div id="kp-error" style="display:none"></div>
     <h3 class="kp-sec-title">📝 投标重点项目（<span id="kp-bid-count">0</span> 条）</h3>
@@ -2988,7 +2988,7 @@ document.getElementById(stage+'-save-status').style.display='none';
           +'<div style="margin-top:6px;text-align:right"><button type="button" style="font-size:11px;color:#e53e3e;background:none;border:none;cursor:pointer" onclick="KeyProjStats.clearField(\''+f+'\')">清空本组</button></div>'
           +'</div></span>';
       }
-      html+='<button type="button" id="kp-clear-btn" style="display:none;font-size:12px;padding:4px 10px;border:1px solid #e53e3e;color:#e53e3e;border-radius:4px;background:#fff;cursor:pointer" onclick="KeyProjStats.clearFilters()">✕ 清空筛选</button>';
+      // ✕清空筛选按钮固定放在导出按钮行（stats-actions 静态 HTML），不再进工具条——space-between 工具条子元素恒为5个，筛选按钮不随清空按钮出现而移位（2026-11-29 用户反馈）
       tb.innerHTML=html;
       for(var j=0;j<fields.length;j++)this._refreshPanel(fields[j]);
       this._syncSummaries();
