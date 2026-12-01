@@ -531,7 +531,7 @@
       </div>
       <button class="btn-action btn-add" onclick="SubsidiaryStats.addRecord()">＋ 添加记录</button>
     </div>
-    <div class="stats-table-wrapper"><table class="stats-table" id="subsidiary-table"><thead><tr><th style="width:90px">操作</th><th>公司名称</th><th>成立时间</th><th>注册资本<br>(万元)</th><th>实缴资本<br>(万元)</th><th>地址<br>(市/区)</th><th>社保人数</th><th>长期发票额度<br>(万元)</th><th>是否实际地址</th><th>开票信息</th></tr></thead><tbody id="subsidiary-tbody"></tbody></table></div>
+    <div class="stats-table-wrapper"><table class="stats-table" id="subsidiary-table"><thead><tr><th style="width:90px">操作</th><th>公司名称</th><th>成立时间</th><th>注册资本<br>(万元)</th><th>实缴资本<br>(万元)</th><th>地址<br>(市/区)</th><th>社保人数</th><th>长期发票额度<br>(万元)</th><th>是否实际地址</th><th>开票信息</th><th>银行信息</th></tr></thead><tbody id="subsidiary-tbody"></tbody></table></div>
     <div class="stats-actions"><button class="btn-action btn-primary" onclick="SubsidiaryStats.exportPDF()">📥 导出PDF</button><button class="btn-excel" onclick="SubsidiaryStats.exportExcel()">📊 导出Excel</button></div>
   </div>
 </div>
@@ -709,6 +709,22 @@
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
         <button class="btn-action btn-primary" onclick="SubsidiaryStats.saveInvInfo()">💾 保存</button>
         <button class="btn-action" style="background:#a0aec0" onclick="SubsidiaryStats.closeInvInfo()">✕ 取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-bankinfo" style="z-index:1100">
+  <div class="modal-box" style="width:560px">
+    <div class="modal-header">
+      <h3>🏦 银行信息</h3>
+      <button class="modal-close" onclick="SubsidiaryStats.closeBankInfo()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="bank-rows" style="max-height:400px;overflow-y:auto"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
+        <button class="btn-action" onclick="SubsidiaryStats.addBankRow()">＋ 添加账户</button>
+        <button class="btn-action btn-primary" onclick="SubsidiaryStats.saveBankInfo()">💾 保存</button>
+        <button class="btn-action" style="background:#a0aec0" onclick="SubsidiaryStats.closeBankInfo()">✕ 取消</button>
       </div>
     </div>
   </div>
@@ -2526,7 +2542,7 @@ document.getElementById(stage+'-save-status').style.display='none';
       document.getElementById('subsidiary-info').textContent='共 '+data.length+' 条';
       var tbody=document.getElementById('subsidiary-tbody');
       if(!data.length){
-        tbody.innerHTML='<tr><td colspan="10" class="empty-hint">暂无记录，点击「＋ 添加记录」开始</td></tr>';
+        tbody.innerHTML='<tr><td colspan="11" class="empty-hint">暂无记录，点击「＋ 添加记录」开始</td></tr>';
         return;
       }
       var html='';
@@ -2546,6 +2562,8 @@ document.getElementById(stage+'-save-status').style.display='none';
           html+='<td style="text-align:center"><input type="checkbox" id="sub-edit-realAddress"'+(r.real_address?' checked':'')+' style="width:18px;height:18px;accent-color:#3182ce;cursor:pointer"></td>';
           var inv=subParseJSON(r.invoice_info,{}),invFilled=!!(inv.name||inv.tax_no||inv.address||inv.phone||inv.bank||inv.acct);
           html+='<td style="text-align:center"><button class="sub-info-btn sub-inv-btn'+(invFilled?' filled':'')+'" onclick="SubsidiaryStats.showInvInfo('+r.id+')">📄 开票信息</button></td>';
+          var bks=subParseJSON(r.bank_accounts,[]);if(!Array.isArray(bks))bks=[];
+          html+='<td style="text-align:center"><button class="sub-info-btn sub-bank-btn'+(bks.length?' filled':'')+'" onclick="SubsidiaryStats.showBankInfo('+r.id+')">🏦 银行信息'+(bks.length?'('+bks.length+')':'')+'</button></td>';
         }else{
           html+='<td><button class="loan-action-btn loan-edit-btn" onclick="SubsidiaryStats.startEdit('+r.id+')">📝 编辑</button><button class="loan-action-btn loan-del-btn" onclick="SubsidiaryStats.deleteRecord('+r.id+')">🗑 删除</button></td>';
           html+='<td>'+escHtml(r.company_name||'')+'</td>';
@@ -2558,6 +2576,8 @@ document.getElementById(stage+'-save-status').style.display='none';
           html+='<td style="text-align:center"><input type="checkbox" class="sub-ra-cb"'+(r.real_address?' checked':'')+' onchange="SubsidiaryStats.toggleRealAddress('+r.id+',this.checked)" style="width:18px;height:18px;accent-color:#3182ce;cursor:pointer"></td>';
           var inv=subParseJSON(r.invoice_info,{}),invFilled=!!(inv.name||inv.tax_no||inv.address||inv.phone||inv.bank||inv.acct);
           html+='<td style="text-align:center"><button class="sub-info-btn sub-inv-btn'+(invFilled?' filled':'')+'" onclick="SubsidiaryStats.showInvInfo('+r.id+')">📄 开票信息</button></td>';
+          var bks=subParseJSON(r.bank_accounts,[]);if(!Array.isArray(bks))bks=[];
+          html+='<td style="text-align:center"><button class="sub-info-btn sub-bank-btn'+(bks.length?' filled':'')+'" onclick="SubsidiaryStats.showBankInfo('+r.id+')">🏦 银行信息'+(bks.length?'('+bks.length+')':'')+'</button></td>';
         }
         html+='</tr>';
       }
@@ -2615,6 +2635,37 @@ document.getElementById(stage+'-save-status').style.display='none';
       try{await subsidiaryUpdate(id,{invoice_info:json})}catch(e){alert('保存失败：'+e.message);return}
       var r=(this._cache||[]).find(function(x){return x.id===id});if(r)r.invoice_info=json;
       this.closeInvInfo();this.render();},
+
+    // 银行信息弹窗：多账户卡片增删改，回显一律 .value/.checked 属性赋值（防注入），bank_accounts 走 subParseJSON＋Array.isArray 双保险（2026-12-01）
+    _bankCtx:null,
+    showBankInfo(id){var r=(this._cache||[]).find(function(x){return x.id===id});if(!r)return;
+      this._bankCtx=id;var arr=subParseJSON(r.bank_accounts,[]);if(!Array.isArray(arr))arr=[];
+      var box=document.getElementById('bank-rows');box.innerHTML='';
+      if(!arr.length)this.addBankRow();
+      for(var i=0;i<arr.length;i++)this.addBankRow(arr[i]);
+      document.getElementById('modal-bankinfo').className='modal-overlay active';},
+    closeBankInfo(){document.getElementById('modal-bankinfo').className='modal-overlay'},
+    addBankRow(a){a=a||{};var box=document.getElementById('bank-rows');
+      var d=document.createElement('div');d.className='bank-row-card';
+      d.style.cssText='border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;margin-bottom:8px';
+      d.innerHTML='<div class="profit-row"><label>户名</label><input type="text" class="bk-name" style="width:280px;text-align:left"></div>'
+        +'<div class="profit-row"><label>开户行</label><input type="text" class="bk-bank" style="width:280px;text-align:left"></div>'
+        +'<div class="profit-row"><label>账号</label><input type="text" class="bk-acct" style="width:280px;text-align:left"></div>'
+        +'<div class="profit-row"><label>电票系统</label><input type="checkbox" class="bk-ebill" style="width:18px;height:18px;accent-color:#3182ce;cursor:pointer">'
+        +'<button type="button" class="loan-action-btn loan-del-btn bk-del" style="margin-left:auto">🗑 删除</button></div>';
+      d.querySelector('.bk-name').value=a.name||'';d.querySelector('.bk-bank').value=a.bank||'';
+      d.querySelector('.bk-acct').value=a.acct||'';d.querySelector('.bk-ebill').checked=!!a.ebill;
+      d.querySelector('.bk-del').onclick=function(){d.remove()};
+      box.appendChild(d);},
+    delBankRow(btn){var c=btn&&btn.closest&&btn.closest('.bank-row-card');if(c)c.remove()},
+    async saveBankInfo(){var id=this._bankCtx;if(!id)return;
+      var cards=document.querySelectorAll('#bank-rows .bank-row-card'),arr=[],i;
+      for(i=0;i<cards.length;i++){var o={name:cards[i].querySelector('.bk-name').value.trim(),bank:cards[i].querySelector('.bk-bank').value.trim(),acct:cards[i].querySelector('.bk-acct').value.trim(),ebill:cards[i].querySelector('.bk-ebill').checked};
+        if(o.name||o.bank||o.acct)arr.push(o)}
+      var json=JSON.stringify(arr);
+      try{await subsidiaryUpdate(id,{bank_accounts:json})}catch(e){alert('保存失败：'+e.message);return}
+      var r=(this._cache||[]).find(function(x){return x.id===id});if(r)r.bank_accounts=json;
+      this.closeBankInfo();this.render();},
 
     async deleteRecord(id){
       if(!confirm('确认删除此条子公司记录？\n（此操作不可恢复）'))return;
