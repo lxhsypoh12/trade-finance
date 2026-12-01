@@ -43,7 +43,7 @@
 - 匿名 Key（公开安全）：`sb_publishable_hE4GbUYp-NYiD1SYBvw0wg_yUNtV6Bg`
 - **trade_stats 表**：三阶段统计共用，`stage` 字段区分（`bid`/`win`/`done`）；done 行含 `profit_included` 布尔列（默认 true）——「计入利润」勾选，取消勾选的行不计入网页三汇总与飞书日报总利润；2026-11-28 起含重点项目看板 4 列：`key_project`（布尔默认 false，「纳入重点项目看板」勾选）、`progress`（项目进展）、`obstacle`（障碍）、`progress_updated_at`（进展最后更新时间）
 - **loan_businesses 表**：贷款业务独立表（独立统计、独立通知）
-- **subsidiary_companies 表**：贸易子公司信息汇总表（独立统计，仅查看，不推送飞书日报）
+- **subsidiary_companies 表**：贸易子公司信息汇总表（独立统计，仅查看，不推送飞书日报）；2026-12-01 起含 real_address/invoice_info/bank_accounts 三列（详见建表参考），前6月两发票列前端已弃用
 - **finance_costs 表**：财务看板成本录入表（`cost_type`：fixed=公司固定成本 / chain=链条费 / reimburse=报销费 / other=其他支出；金额单位**元**）
 
 ### REST API 封装（HTML 中）
@@ -110,6 +110,7 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
 - `Stats.cellUpdate(stage,id,field,value)` — 单元格 onblur 自动保存（三阶段改 time/biz_type/amount/bank 时重算项目名称并入同一 PATCH；bid/win 名称 span 原地更新不整表刷新，done 维持整表重渲染；布尔分支含 profit_included/key_project）
 - 三阶段表尾列「纳入重点项目看板」勾选（class=kp-cb，onchange→cellUpdate(stage,id,'key_project',checked)）；列数/colspan 现状：bid 11 列（报价行与空表 colspan=11）、win 15（空表 15）、done 16（空表 16）
 - 三阶段表第一列「项目名称」均系统自动生成、只读（2026-11-27 用户拍板）：`autoProjectName(r)` = 金融机构 + 时间规整6位年月（5位数字补月零、6位原样、其余保留修剪原文）+ 业务类型 +（规模）；规模 ≥10000 万换算 X亿（去尾零，如 4.5亿/1.97亿），否则 X万；金额空/0 不输出括号段。表头灰字「(系统自动生成)」；bid/win 名称 span id=`pname-{stage}-{id}`；Excel 导出三阶段首数据列均为项目名称（xlsText 防注入）。done 存量老记录名称不动；bid/win 存量 48 条空名已于 2026-11-27 一次性补齐（补齐前备份 `E:\AI\数据备份\trade_stats备份_2026-11-27投中补名前.json`）
+- 收款信息弹窗（done 收入项「收款信息」按钮 → modal-payee）：户名/账号/开户行/核对完成勾选/**核对时间**（2026-12-01 加，`#payee-verified-at` input type=month，存 `profit_detail.payee[key].verified_at` 'YYYY-MM'）；勾「核对完成」且时间空时自动填当前年月（`Stats.payeeVerifiedChange()`，checkbox onchange），已有值不覆盖、取消勾选不清空；payee 对象五键 name/acct/bank/verified/verified_at；待回款 `pendingReceive` 口径只看 verified、与 verified_at 无关
 
 ### `LoanStats` 对象（贷款统计）
 - `LoanStats.render()` — 渲染贷款表格（含行着色）
@@ -119,12 +120,16 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
 - `LoanStats.exportPDF()` — 导出 PDF
 
 ### `SubsidiaryStats` 对象（贸易子公司统计）
-- `SubsidiaryStats.render()` — 渲染子公司信息表格
-- `SubsidiaryStats.addRecord()` — 添加新记录并进入编辑模式
-- `SubsidiaryStats.startEdit(id)` / `saveEdit(id)` / `cancelEdit()` — 编辑模式切换
+- `SubsidiaryStats.render()` — 渲染子公司信息表格（2026-12-01 起 11 列：操作/公司名称/成立时间/注册资本/实缴资本/地址/社保人数/长期发票额度/**是否实际地址**/**开票信息**/**银行信息**；前6月三列已删，DB 旧字段保留仅前端停读停写；空表 colspan=11）
+- `SubsidiaryStats.addRecord()` — 添加新记录并进入编辑模式（默认含 real_address:false）
+- `SubsidiaryStats.startEdit(id)` / `saveEdit(id)` / `cancelEdit()` — 编辑模式切换（编辑态含 `#sub-edit-realAddress` 勾选）
 - `SubsidiaryStats.deleteRecord(id)` — 删除单条记录
-- `SubsidiaryStats.exportPDF()` — 导出 PDF
-- **前6月剩余发票量** = 前6月已开发票量 - 前6月使用发票量（自动计算，绿色显示）
+- `SubsidiaryStats.toggleRealAddress(id,checked)` — 「是否实际地址」勾选即时保存（class=sub-ra-cb，PATCH 恰 `{real_address:bool}` 单键，成功仅同步 _cache 不重渲、失败 alert＋render 回滚；老记录字段 undefined 显示未勾选）
+- `SubsidiaryStats.showInvInfo(id)` / `saveInvInfo()` / `closeInvInfo()` — 开票信息弹窗（modal-invinfo，6 项：名称/税号/地址/电话号码/开户行/账号 → `invoice_info` JSON 对象 `{name,tax_no,address,phone,bank,acct}`；按钮 class `sub-info-btn sub-inv-btn`，六键任一非空加 filled 高亮；回显一律 .value 赋值防注入）
+- `SubsidiaryStats.showBankInfo(id)` / `addBankRow(a)` / `delBankRow(btn)` / `saveBankInfo()` / `closeBankInfo()` — 银行信息弹窗（modal-bankinfo 多账户：每账户一张 .bank-row-card＝户名/开户行/账号＋电票系统勾选（.bk-name/.bk-bank/.bk-acct/.bk-ebill/.bk-del），addBankRow 固定模板建行、数据全走属性赋值；保存过滤 name/bank/acct 全空行 → `bank_accounts` JSON 数组 `[{name,bank,acct,ebill}]`；按钮 class `sub-info-btn sub-bank-btn`，有 N 账户文案「🏦 银行信息(N)」＋filled，无账户打开自动给 1 空行卡；损坏/非数组 JSON 按 [] 降级）
+- 顶层 `subParseJSON(s,fallback)` — 子公司 JSON 字段容错解析（空/损坏/非对象→fallback）
+- `SubsidiaryStats.exportExcel()` — 导出 Excel（8 数据列＋序号，尾列「是否实际地址」输出 是/否，xlsText 防注入＋BOM）；`exportPDF()` — 照页面打印（隐藏选择器 `.btn-action,.loan-action-btn,.sub-info-btn`）
+- 开票信息/银行账户内容**不进导出**（2026-12-01 用户拍板：导出只加是否实际地址列）
 
 ### `FinanceStats` 对象（财务看板）
 - `FinanceStats.cardClick()` / `pwdOk()` — 卡片密码门（前端密码，会话内免重复询问：sessionStorage `fin_unlocked`）
@@ -211,8 +216,11 @@ CREATE TABLE subsidiary_companies (
   paid_capital NUMERIC NOT NULL DEFAULT 0,
   long_term_invoice_quota NUMERIC NOT NULL DEFAULT 0,
   social_insurance_count INTEGER NOT NULL DEFAULT 0,
-  invoice_issued_6m NUMERIC NOT NULL DEFAULT 0,
-  invoice_used_6m NUMERIC NOT NULL DEFAULT 0,
+  invoice_issued_6m NUMERIC NOT NULL DEFAULT 0,   -- 已弃用（2026-12-01 起前端停读停写，DB 保留）
+  invoice_used_6m NUMERIC NOT NULL DEFAULT 0,     -- 已弃用（同上）
+  real_address BOOLEAN NOT NULL DEFAULT false,    -- 是否实际地址（2026-12-01 加）
+  invoice_info TEXT NOT NULL DEFAULT '',          -- 开票信息 JSON 对象 {name,tax_no,address,phone,bank,acct}（2026-12-01 加）
+  bank_accounts TEXT NOT NULL DEFAULT '',         -- 银行账户 JSON 数组 [{name,bank,acct,ebill}]（2026-12-01 加）
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -233,9 +241,13 @@ CREATE POLICY "允许匿名删除" ON subsidiary_companies FOR DELETE TO anon US
 | `region` | 地址（市/区） |
 | `social_insurance_count` | 社保人数（整数） |
 | `long_term_invoice_quota` | 长期发票额度（万元） |
-| `invoice_issued_6m` | 前6月已开发票量（万元） |
-| `invoice_used_6m` | 前6月使用发票量（万元） |
-| 前6月剩余已开发票量 | **前端自动计算**：invoice_issued_6m - invoice_used_6m |
+| `invoice_issued_6m` | 前6月已开发票量（万元）——**已弃用**：2026-12-01 起前端不显示不读写，DB 字段保留 |
+| `invoice_used_6m` | 前6月使用发票量（万元）——**已弃用**（同上） |
+| `real_address` | 是否实际地址（布尔，表格勾选列即时保存） |
+| `invoice_info` | 开票信息 JSON 对象：`{name,tax_no,address,phone,bank,acct}`（弹窗录入，六键任一非空按钮高亮） |
+| `bank_accounts` | 银行账户 JSON 数组：`[{name,bank,acct,ebill}]`（弹窗多账户录入，ebill=电票系统布尔；保存过滤全空行） |
+
+部署记录：2026-12-01 用户已在 Supabase 后台执行加列 SQL（real_address/invoice_info/bank_accounts），加列前全表备份（17 行）`E:\AI\数据备份\subsidiary_companies备份_2026-12-01加列前.json`
 
 ## Supabase 建表参考（finance_costs）
 
