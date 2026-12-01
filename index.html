@@ -531,7 +531,7 @@
       </div>
       <button class="btn-action btn-add" onclick="SubsidiaryStats.addRecord()">＋ 添加记录</button>
     </div>
-    <div class="stats-table-wrapper"><table class="stats-table" id="subsidiary-table"><thead><tr><th style="width:90px">操作</th><th>公司名称</th><th>成立时间</th><th>注册资本<br>(万元)</th><th>实缴资本<br>(万元)</th><th>地址<br>(市/区)</th><th>社保人数</th><th>长期发票额度<br>(万元)</th><th>前6月已开发票量<br>(万元)</th><th>前6月使用发票量<br>(万元)</th><th>前6月剩余已开发票量<br>(万元)</th></tr></thead><tbody id="subsidiary-tbody"></tbody></table></div>
+    <div class="stats-table-wrapper"><table class="stats-table" id="subsidiary-table"><thead><tr><th style="width:90px">操作</th><th>公司名称</th><th>成立时间</th><th>注册资本<br>(万元)</th><th>实缴资本<br>(万元)</th><th>地址<br>(市/区)</th><th>社保人数</th><th>长期发票额度<br>(万元)</th><th>是否实际地址</th></tr></thead><tbody id="subsidiary-tbody"></tbody></table></div>
     <div class="stats-actions"><button class="btn-action btn-primary" onclick="SubsidiaryStats.exportPDF()">📥 导出PDF</button><button class="btn-excel" onclick="SubsidiaryStats.exportExcel()">📊 导出Excel</button></div>
   </div>
 </div>
@@ -2502,14 +2502,13 @@ document.getElementById(stage+'-save-status').style.display='none';
       document.getElementById('subsidiary-info').textContent='共 '+data.length+' 条';
       var tbody=document.getElementById('subsidiary-tbody');
       if(!data.length){
-        tbody.innerHTML='<tr><td colspan="11" class="empty-hint">暂无记录，点击「＋ 添加记录」开始</td></tr>';
+        tbody.innerHTML='<tr><td colspan="9" class="empty-hint">暂无记录，点击「＋ 添加记录」开始</td></tr>';
         return;
       }
       var html='';
       for(var i=0;i<data.length;i++){
         var r=data[i];
         var isEditing=this._editing===r.id;
-        var remaining=(parseFloat(r.invoice_issued_6m)||0)-(parseFloat(r.invoice_used_6m)||0);
         html+='<tr>';
         if(isEditing){
           html+='<td><button class="loan-action-btn loan-save-btn" onclick="SubsidiaryStats.saveEdit('+r.id+')">💾 保存</button><button class="loan-action-btn loan-del-btn" onclick="SubsidiaryStats.cancelEdit()">✕</button></td>';
@@ -2520,9 +2519,7 @@ document.getElementById(stage+'-save-status').style.display='none';
           html+='<td><input type="text" id="sub-edit-region" value="'+escHtml(r.region||'')+'"></td>';
           html+='<td><input type="number" id="sub-edit-socialInsuranceCount" value="'+escHtml(r.social_insurance_count||'')+'" step="1" style="min-width:60px"></td>';
           html+='<td><input type="number" id="sub-edit-longTermInvoiceQuota" value="'+escHtml(r.long_term_invoice_quota||'')+'" step="0.01" style="min-width:80px"></td>';
-          html+='<td><input type="number" id="sub-edit-invoiceIssued6m" value="'+escHtml(r.invoice_issued_6m||'')+'" step="0.01" style="min-width:80px"></td>';
-          html+='<td><input type="number" id="sub-edit-invoiceUsed6m" value="'+escHtml(r.invoice_used_6m||'')+'" step="0.01" style="min-width:80px"></td>';
-          html+='<td style="background:#f0fff4;color:#276749;font-weight:600;border-radius:4px">'+remaining.toFixed(2)+'</td>';
+          html+='<td style="text-align:center"><input type="checkbox" id="sub-edit-realAddress"'+(r.real_address?' checked':'')+' style="width:18px;height:18px;accent-color:#3182ce;cursor:pointer"></td>';
         }else{
           html+='<td><button class="loan-action-btn loan-edit-btn" onclick="SubsidiaryStats.startEdit('+r.id+')">📝 编辑</button><button class="loan-action-btn loan-del-btn" onclick="SubsidiaryStats.deleteRecord('+r.id+')">🗑 删除</button></td>';
           html+='<td>'+escHtml(r.company_name||'')+'</td>';
@@ -2532,9 +2529,7 @@ document.getElementById(stage+'-save-status').style.display='none';
           html+='<td>'+escHtml(r.region||'')+'</td>';
           html+='<td>'+escHtml(r.social_insurance_count||'')+'</td>';
           html+='<td>'+escHtml(r.long_term_invoice_quota||'')+'</td>';
-          html+='<td>'+escHtml(r.invoice_issued_6m||'')+'</td>';
-          html+='<td>'+escHtml(r.invoice_used_6m||'')+'</td>';
-          html+='<td style="background:#f0fff4;color:#276749;font-weight:600;border-radius:4px">'+remaining.toFixed(2)+'</td>';
+          html+='<td style="text-align:center"><input type="checkbox" class="sub-ra-cb"'+(r.real_address?' checked':'')+' onchange="SubsidiaryStats.toggleRealAddress('+r.id+',this.checked)" style="width:18px;height:18px;accent-color:#3182ce;cursor:pointer"></td>';
         }
         html+='</tr>';
       }
@@ -2555,8 +2550,7 @@ document.getElementById(stage+'-save-status').style.display='none';
         paid_capital:parseFloat(document.getElementById('sub-edit-paidCapital').value)||0,
         long_term_invoice_quota:parseFloat(document.getElementById('sub-edit-longTermInvoiceQuota').value)||0,
         social_insurance_count:parseInt(document.getElementById('sub-edit-socialInsuranceCount').value)||0,
-        invoice_issued_6m:parseFloat(document.getElementById('sub-edit-invoiceIssued6m').value)||0,
-        invoice_used_6m:parseFloat(document.getElementById('sub-edit-invoiceUsed6m').value)||0
+        real_address:document.getElementById('sub-edit-realAddress').checked
       };
       try{await subsidiaryUpdate(id,fields)}catch(e){alert('保存失败：'+e.message)}
       this._editing=null;
@@ -2564,11 +2558,17 @@ document.getElementById(stage+'-save-status').style.display='none';
     },
 
     async addRecord(){
-      var record={company_name:'',established_date:null,registered_capital:0,region:'',paid_capital:0,long_term_invoice_quota:0,social_insurance_count:0,invoice_issued_6m:0,invoice_used_6m:0};
+      var record={company_name:'',established_date:null,registered_capital:0,region:'',paid_capital:0,long_term_invoice_quota:0,social_insurance_count:0,real_address:false};
       try{var result=await subsidiaryInsert(record);if(result&&result[0])record=result[0]}catch(e){alert('添加失败：'+e.message);return}
       record.id=record.id||('local_'+Date.now());
       this._editing=record.id;
       this.render();
+    },
+
+    // 是否实际地址：勾选即时保存（照三阶段 kp-cb 惯例），成功仅同步缓存，失败回滚重渲
+    async toggleRealAddress(id,checked){
+      try{await subsidiaryUpdate(id,{real_address:checked})}catch(e){alert('保存失败：'+e.message);this.render();return}
+      var r=(this._cache||[]).find(function(x){return x.id===id});if(r)r.real_address=checked;
     },
 
     async deleteRecord(id){
@@ -2603,7 +2603,7 @@ document.getElementById(stage+'-save-status').style.display='none';
     },
 
     exportExcel(){
-      var cols=['公司名称','成立时间','注册资本(万元)','实缴资本(万元)','地址(市/区)','社保人数','长期发票额度(万元)','前6月已开发票量(万元)','前6月使用发票量(万元)','前6月剩余已开发票量(万元)'];
+      var cols=['公司名称','成立时间','注册资本(万元)','实缴资本(万元)','地址(市/区)','社保人数','长期发票额度(万元)','是否实际地址'];
       var data=this._cache||[];
       var t=new Date(),ds=t.getFullYear()+String(t.getMonth()+1).padStart(2,'0')+String(t.getDate()).padStart(2,'0');
       var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">';
@@ -2613,9 +2613,8 @@ document.getElementById(stage+'-save-status').style.display='none';
       html+='</tr></thead><tbody>';
       for(var i=0;i<data.length;i++){
         var r=data[i];
-        var remaining=(parseFloat(r.invoice_issued_6m)||0)-(parseFloat(r.invoice_used_6m)||0);
         html+='<tr><td>'+(i+1)+'</td>';
-        html+='<td>'+xlsText(r.company_name)+'</td><td>'+xlsText(r.established_date)+'</td><td>'+escHtml(r.registered_capital||'')+'</td><td>'+escHtml(r.paid_capital||'')+'</td><td>'+xlsText(r.region)+'</td><td>'+escHtml(r.social_insurance_count||'')+'</td><td>'+escHtml(r.long_term_invoice_quota||'')+'</td><td>'+escHtml(r.invoice_issued_6m||'')+'</td><td>'+escHtml(r.invoice_used_6m||'')+'</td><td>'+remaining.toFixed(2)+'</td>';
+        html+='<td>'+xlsText(r.company_name)+'</td><td>'+xlsText(r.established_date)+'</td><td>'+escHtml(r.registered_capital||'')+'</td><td>'+escHtml(r.paid_capital||'')+'</td><td>'+xlsText(r.region)+'</td><td>'+escHtml(r.social_insurance_count||'')+'</td><td>'+escHtml(r.long_term_invoice_quota||'')+'</td><td>'+(r.real_address?'是':'否')+'</td>';
         html+='</tr>';
       }
       html+='</tbody></table></body></html>';
