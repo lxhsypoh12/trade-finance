@@ -682,7 +682,8 @@
       <div class="profit-row"><label>户名</label><input type="text" id="payee-name" style="width:240px;text-align:left"></div>
       <div class="profit-row"><label>账号</label><input type="text" id="payee-account" style="width:240px;text-align:left"></div>
       <div class="profit-row"><label>开户行</label><input type="text" id="payee-bank" style="width:240px;text-align:left"></div>
-      <div class="profit-row"><label>核对完成</label><input type="checkbox" id="payee-verified" style="width:18px;height:18px;accent-color:#3182ce;cursor:pointer"></div>
+      <div class="profit-row"><label>核对完成</label><input type="checkbox" id="payee-verified" onchange="Stats.payeeVerifiedChange()" style="width:18px;height:18px;accent-color:#3182ce;cursor:pointer"></div>
+      <div class="profit-row"><label>核对时间</label><input type="month" id="payee-verified-at" style="width:240px"></div>
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
         <button class="btn-action btn-primary" onclick="Stats.savePayee()">💾 保存</button>
         <button class="btn-action" style="background:#a0aec0" onclick="Stats.closePayee()">✕ 取消</button>
@@ -1052,9 +1053,12 @@ document.getElementById(stage+'-save-status').style.display='none';
       document.getElementById('payee-account').value=p.acct||'';
       document.getElementById('payee-bank').value=p.bank||'';
       document.getElementById('payee-verified').checked=!!p.verified;
+      document.getElementById('payee-verified-at').value=p.verified_at||'';
       document.getElementById('modal-payee').className='modal-overlay active';
     },
     closePayee:function(){document.getElementById('modal-payee').className='modal-overlay'},
+    // 勾「核对完成」时若核对时间为空自动填当前年月；已有值不覆盖、取消勾选不清空（2026-12-01 用户拍板）
+    payeeVerifiedChange:function(){var cb=document.getElementById('payee-verified'),m=document.getElementById('payee-verified-at');if(cb&&m&&cb.checked&&!m.value){var t=new Date();m.value=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')}},
     async savePayee(){
       var ctx=this._payeeCtx;if(!ctx)return;
       var r=this._cache['done'].find(function(x){return x.id===ctx.id});
@@ -1063,7 +1067,7 @@ document.getElementById(stage+'-save-status').style.display='none';
       var d=parseDetail(r);
       if(!d)d=legacyDetail(r);
       d.payee=d.payee||{};
-      d.payee[ctx.key]={name:document.getElementById('payee-name').value.trim(),acct:document.getElementById('payee-account').value.trim(),bank:document.getElementById('payee-bank').value.trim(),verified:document.getElementById('payee-verified').checked};
+      d.payee[ctx.key]={name:document.getElementById('payee-name').value.trim(),acct:document.getElementById('payee-account').value.trim(),bank:document.getElementById('payee-bank').value.trim(),verified:document.getElementById('payee-verified').checked,verified_at:document.getElementById('payee-verified-at').value};
       r.profit_detail=JSON.stringify(d);
       r.updated_at=new Date().toISOString();
       await this.updateRecord(ctx.id,{profit_detail:r.profit_detail,updated_at:r.updated_at});
