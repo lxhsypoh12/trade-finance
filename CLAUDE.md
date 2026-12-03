@@ -126,7 +126,7 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
 - `SubsidiaryStats.deleteRecord(id)` — 删除单条记录
 - `SubsidiaryStats.toggleRealAddress(id,checked)` — 「是否实际地址」勾选即时保存（class=sub-ra-cb，PATCH 恰 `{real_address:bool}` 单键，成功仅同步 _cache 不重渲、失败 alert＋render 回滚；老记录字段 undefined 显示未勾选）
 - `SubsidiaryStats.showInvInfo(id)` / `saveInvInfo()` / `closeInvInfo()` — 开票信息弹窗（modal-invinfo，6 项：名称/税号/地址/电话号码/开户行/账号 → `invoice_info` JSON 对象 `{name,tax_no,address,phone,bank,acct}`；按钮 class `sub-info-btn sub-inv-btn`，六键任一非空加 filled 高亮；回显一律 .value 赋值防注入）
-- `SubsidiaryStats.showBankInfo(id)` / `addBankRow(a)` / `delBankRow(btn)` / `saveBankInfo()` / `closeBankInfo()` — 银行信息弹窗（modal-bankinfo 多账户：每账户一张 .bank-row-card＝户名/开户行/账号＋电票系统勾选（.bk-name/.bk-bank/.bk-acct/.bk-ebill/.bk-del），addBankRow 固定模板建行、数据全走属性赋值；保存过滤 name/bank/acct 全空行 → `bank_accounts` JSON 数组 `[{name,bank,acct,ebill}]`；按钮 class `sub-info-btn sub-bank-btn`，有 N 账户文案「🏦 银行信息(N)」＋filled，无账户打开自动给 1 空行卡；损坏/非数组 JSON 按 [] 降级）
+- `SubsidiaryStats.showBankInfo(id)` / `addBankRow(a)` / `delBankRow(btn)` / `saveBankInfo()` / `closeBankInfo()` — 银行信息弹窗（modal-bankinfo 多账户：每账户一张 .bank-row-card＝户名/开户行/账号/网银额度（万）＋电票系统开通（是/否）勾选（.bk-name/.bk-bank/.bk-acct/.bk-quota/.bk-ebill/.bk-del；2026-12-03 电票标签改名、账号下加网银额度 number 行），addBankRow 固定模板建行、数据全走属性赋值（老数据无 net_quota 键回显空）；保存过滤 name/bank/acct/net_quota 全空行 → `bank_accounts` JSON 数组 `[{name,bank,acct,net_quota,ebill}]`（net_quota 字符串、万元、''=未填）；按钮 class `sub-info-btn sub-bank-btn`，有 N 账户文案「🏦 银行信息(N)」＋filled，无账户打开自动给 1 空行卡；损坏/非数组 JSON 按 [] 降级）
 - 顶层 `subParseJSON(s,fallback)` — 子公司 JSON 字段容错解析（空/损坏/非对象→fallback）
 - `SubsidiaryStats.exportExcel()` — 导出 Excel（8 数据列＋序号，尾列「是否实际地址」输出 是/否，xlsText 防注入＋BOM）；`exportPDF()` — 照页面打印（隐藏选择器 `.btn-action,.loan-action-btn,.sub-info-btn`）
 - 开票信息/银行账户内容**不进导出**（2026-12-01 用户拍板：导出只加是否实际地址列）
@@ -220,7 +220,7 @@ CREATE TABLE subsidiary_companies (
   invoice_used_6m NUMERIC NOT NULL DEFAULT 0,     -- 已弃用（同上）
   real_address BOOLEAN NOT NULL DEFAULT false,    -- 是否实际地址（2026-12-01 加）
   invoice_info TEXT NOT NULL DEFAULT '',          -- 开票信息 JSON 对象 {name,tax_no,address,phone,bank,acct}（2026-12-01 加）
-  bank_accounts TEXT NOT NULL DEFAULT '',         -- 银行账户 JSON 数组 [{name,bank,acct,ebill}]（2026-12-01 加）
+  bank_accounts TEXT NOT NULL DEFAULT '',         -- 银行账户 JSON 数组 [{name,bank,acct,net_quota,ebill}]（2026-12-01 加；12-03 加 net_quota 网银额度万元字符串）
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -245,7 +245,7 @@ CREATE POLICY "允许匿名删除" ON subsidiary_companies FOR DELETE TO anon US
 | `invoice_used_6m` | 前6月使用发票量（万元）——**已弃用**（同上） |
 | `real_address` | 是否实际地址（布尔，表格勾选列即时保存） |
 | `invoice_info` | 开票信息 JSON 对象：`{name,tax_no,address,phone,bank,acct}`（弹窗录入，六键任一非空按钮高亮） |
-| `bank_accounts` | 银行账户 JSON 数组：`[{name,bank,acct,ebill}]`（弹窗多账户录入，ebill=电票系统布尔；保存过滤全空行） |
+| `bank_accounts` | 银行账户 JSON 数组：`[{name,bank,acct,net_quota,ebill}]`（弹窗多账户录入，net_quota=网银额度（万）字符串 ''=未填，ebill=电票系统开通（是/否）布尔；保存过滤 name/bank/acct/net_quota 全空行） |
 
 部署记录：2026-12-01 用户已在 Supabase 后台执行加列 SQL（real_address/invoice_info/bank_accounts），加列前全表备份（17 行）`E:\AI\数据备份\subsidiary_companies备份_2026-12-01加列前.json`
 

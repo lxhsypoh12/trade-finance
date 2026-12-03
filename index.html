@@ -2651,17 +2651,19 @@ document.getElementById(stage+'-save-status').style.display='none';
       d.innerHTML='<div class="profit-row"><label>户名</label><input type="text" class="bk-name" style="width:280px;text-align:left"></div>'
         +'<div class="profit-row"><label>开户行</label><input type="text" class="bk-bank" style="width:280px;text-align:left"></div>'
         +'<div class="profit-row"><label>账号</label><input type="text" class="bk-acct" style="width:280px;text-align:left"></div>'
-        +'<div class="profit-row"><label>电票系统</label><input type="checkbox" class="bk-ebill" style="width:18px;height:18px;accent-color:#3182ce;cursor:pointer">'
+        +'<div class="profit-row"><label>网银额度（万）</label><input type="number" step="0.01" class="bk-quota" style="width:280px;text-align:left"></div>'
+        +'<div class="profit-row"><label>电票系统开通（是/否）</label><input type="checkbox" class="bk-ebill" style="width:18px;height:18px;accent-color:#3182ce;cursor:pointer">'
         +'<button type="button" class="loan-action-btn loan-del-btn bk-del" style="margin-left:auto">🗑 删除</button></div>';
       d.querySelector('.bk-name').value=a.name||'';d.querySelector('.bk-bank').value=a.bank||'';
       d.querySelector('.bk-acct').value=a.acct||'';d.querySelector('.bk-ebill').checked=!!a.ebill;
+      d.querySelector('.bk-quota').value=(a.net_quota==null?'':a.net_quota);
       d.querySelector('.bk-del').onclick=function(){d.remove()};
       box.appendChild(d);},
     delBankRow(btn){var c=btn&&btn.closest&&btn.closest('.bank-row-card');if(c)c.remove()},
     async saveBankInfo(){var id=this._bankCtx;if(!id)return;
       var cards=document.querySelectorAll('#bank-rows .bank-row-card'),arr=[],i;
-      for(i=0;i<cards.length;i++){var o={name:cards[i].querySelector('.bk-name').value.trim(),bank:cards[i].querySelector('.bk-bank').value.trim(),acct:cards[i].querySelector('.bk-acct').value.trim(),ebill:cards[i].querySelector('.bk-ebill').checked};
-        if(o.name||o.bank||o.acct)arr.push(o)}
+      for(i=0;i<cards.length;i++){var o={name:cards[i].querySelector('.bk-name').value.trim(),bank:cards[i].querySelector('.bk-bank').value.trim(),acct:cards[i].querySelector('.bk-acct').value.trim(),net_quota:cards[i].querySelector('.bk-quota').value.trim(),ebill:cards[i].querySelector('.bk-ebill').checked};
+        if(o.name||o.bank||o.acct||o.net_quota)arr.push(o)}
       var json=JSON.stringify(arr);
       try{await subsidiaryUpdate(id,{bank_accounts:json})}catch(e){alert('保存失败：'+e.message);return}
       var r=(this._cache||[]).find(function(x){return x.id===id});if(r)r.bank_accounts=json;
