@@ -221,7 +221,7 @@
 
   @media print {
     body { background: #fff; }
-    .header, .panel-left, .pdf-bar, .back-link, .btn-action, .stats-actions, .stats-toolbar, .auto-save-indicator, .home-container { display: none !important; }
+    .header, .panel-left, .pdf-bar, .back-link, .btn-action, .stats-actions, .stats-toolbar, .auto-save-indicator, .home-container, #done-person-filter { display: none !important; }
     .calc-container { display: block; max-width: 100%; margin: 0; padding: 0; }
     .panel-right { gap: 8px; }
     .card {
@@ -968,7 +968,7 @@ document.getElementById(stage+'-save-status').style.display='none';
         if(row){var ep=parseFloat(row.win_amount||0)*parseFloat(row.win_rate||0)/100||0;row.est_profit=ep}
         this.render('win');
       }
-      if(stage==='done'&&(field==='actual_cost'||field==='actual_revenue'||field==='business_segment'||field==='time'||field==='profit_included'||field==='amount'||field==='biz_type')){this.render('done');}
+      if(stage==='done'&&(field==='actual_cost'||field==='actual_revenue'||field==='business_segment'||field==='time'||field==='profit_included'||field==='amount'||field==='biz_type'||(field==='person'&&(this._personFilter||[]).length))){this.render('done');}
     },
 
     toggleQuotes(id){var el=document.getElementById('quotes-'+id);el.style.display=el.style.display==='none'?'':'none';if(el.style.display!=='none')this.renderQuotes(id)},
@@ -3250,6 +3250,8 @@ document.getElementById(stage+'-save-status').style.display='none';
   window.pendingReceive = pendingReceive;
   window.KeyProjStats = KeyProjStats;
   if(qElType)qElType.addEventListener('change',recalcQuote);
+  // 完成阶段负责人筛选面板：点面板/按钮以外区域自动关闭（contains 豁免内部点击；isConnected 守卫——点选项 checkbox 时 change 同步重建面板、旧节点脱链，document 阶段的 e.target 已不在 DOM，无守卫会误关，2026-12-14）
+  document.addEventListener('click',function(e){var w=document.getElementById('done-person-filter'),p=document.getElementById('done-person-panel');if(p&&p.style.display!=='none'&&w&&e.target&&e.target.isConnected&&!w.contains(e.target))p.style.display='none'});
   applyLabels('bill');
   showView('home');
 })();
