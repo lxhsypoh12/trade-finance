@@ -100,7 +100,9 @@
   .kp-fbtn-txt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #view-stats-keyproj .stats-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   html { scrollbar-gutter: stable; }
-  .kp-panel { position: absolute; top: 100%; left: 0; z-index: 50; background: #fff; border: 1px solid #cbd5e0; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.12); padding: 8px; min-width: 200px; max-height: 280px; overflow: auto; }
+  .kp-panel { position: absolute; top: 100%; left: 0; z-index: 50; background: #fff; color: #2d3748; border: 1px solid #cbd5e0; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.12); padding: 8px; min-width: 200px; max-height: 280px; overflow: auto; }
+  /* 完成阶段负责人筛选按钮挂在 .stats-table thead th（color:#fff）内，文字颜色会继承表头白色；必须显式深色，且 _syncPersonSum 清空 style.color 后回落到本规则而非白字（2026-12-15 用户实测白底白字修复） */
+  #done-person-btn { color: #2d3748; }
   .kp-panel input[type="text"] { width: 100%; box-sizing: border-box; font-size: 12px; padding: 4px 8px; margin-bottom: 6px; border: 1px solid #e2e8f0; border-radius: 4px; }
   .kp-panel label { display: block; font-size: 12px; padding: 2px 0; cursor: pointer; white-space: nowrap; }
   .home-card.card-invoice { border-top-color: #b7791f; }
