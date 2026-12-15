@@ -102,7 +102,8 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
 ## JS 对象结构
 
 ### `Stats` 对象（三阶段统计）
-- `Stats.render(stage)` — 渲染指定阶段表格
+- `Stats.render(stage,skipLoad)` — 渲染指定阶段表格（第二参 truthy 跳过 load 拉取、走缓存，供负责人筛选交互用，避免逐键发请求）
+- 完成阶段「负责人」表头筛选（2026-12-14）：`#done-person-btn` 弹 fixed 面板（`.kp-panel` 复用；`.stats-table-wrapper` overflow-x 会裁剪 absolute 故必须 fixed，打开时按按钮 rect 定位、下方放不下自动上翻）；关键词替换式自动勾选（`personSearch(kw)`，同 kpSearch 语义：小写子串命中「张三-王五」类复合值、无匹配=不筛选显示全部）、手动增减叠加式（`togglePersonOptIdx(idx,checked)` 索引反查防注入，选项文本 escHtml）、`clearPersonFilter()` 清空本组并清搜索框；`Stats._personFilter` 与 `_segFilter` AND 叠加，负责人空值行在筛选生效时被滤除；选项=`_personOpts()`（缓存去重 trim 去空、zh 排序），每次 render done 尾部 `_refreshPersonPanel()`+`_syncPersonSum()`（按钮摘要 全部/首项 等N项，生效时蓝色高亮）；计数栏 `共N条 · 筛选「自营｜负责人：X 等N项」M条`（textContent 不转义）；筛选中改 person 触发重渲染（cellUpdate 条件仅 `_personFilter` 非空时加 person）；点面板外自动关闭（document click + contains 豁免 + `e.target.isConnected` 守卫——点选项时 change 同步重建面板、旧节点脱链，无守卫会误关）；@media print 隐藏 `#done-person-filter`；利润汇总/Excel 导出仍全量、PDF 所见即所得（与板块筛选同口径）；测试 `/e/tmp/sdd-test/doneperson.test.mjs`（A+B 段 57 项）
 - `Stats.addBid()` — 投标阶段添加记录
 - `Stats.batchDelete(stage)` — 批量删除
 - `Stats.migrateBidToWin()` — 投标→中标迁移（入库前生成项目名称；`selectQuote` 报价选定路径同样生成）
