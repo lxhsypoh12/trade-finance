@@ -904,7 +904,7 @@
     // 面板 fixed 定位（.stats-table-wrapper overflow-x:auto 会裁剪 absolute）；选项 onchange 走索引反查防注入（照 KeyProjStats I-1 惯例）。
     _personOpts(){var seen={},vals=[],d=this._cache.done||[];for(var i=0;i<d.length;i++){var v=String(d[i].person==null?'':d[i].person).trim();if(!v||seen[v])continue;seen[v]=1;vals.push(v)}vals.sort(function(a,b){return a.localeCompare(b,'zh')});return vals},
     _personSumText(){var a=this._personFilter||[];return a.length===0?'全部':(a.length===1?a[0]:a[0]+' 等'+a.length+'项')},
-    togglePersonPanel(){var p=document.getElementById('done-person-panel'),b=document.getElementById('done-person-btn');if(!p||!b)return;var show=p.style.display==='none';p.style.display=show?'block':'none';if(show){var r=b.getBoundingClientRect();var top=r.bottom+4;if(top+290>window.innerHeight)top=Math.max(8,r.top-290);p.style.left=Math.max(8,Math.min(r.left,window.innerWidth-220))+'px';p.style.top=top+'px'}},
+    togglePersonPanel(){var p=document.getElementById('done-person-panel'),b=document.getElementById('done-person-btn');if(!p||!b)return;var show=p.style.display==='none';p.style.display=show?'block':'none';if(show){this._refreshPersonPanel();this._syncPersonSum();var r=b.getBoundingClientRect();var top=r.bottom+4;if(top+290>window.innerHeight)top=Math.max(8,r.top-290);p.style.left=Math.max(8,Math.min(r.left,window.innerWidth-220))+'px';p.style.top=top+'px'}},
     personSearch(kw){kw=String(kw||'').trim();if(!kw)this._personFilter=[];else{var lo=kw.toLowerCase();this._personFilter=this._personOpts().filter(function(v){return v.toLowerCase().indexOf(lo)>=0})}this.render('done',true)},
     togglePersonOptIdx(idx,checked){var v=this._personOpts()[idx];if(v==null)return;var a=this._personFilter,ix=a.indexOf(v);if(checked&&ix<0)a.push(v);if(!checked&&ix>=0)a.splice(ix,1);this.render('done',true)},
     clearPersonFilter(){this._personFilter=[];var s=document.getElementById('done-person-search');if(s)s.value='';this.render('done',true)},
@@ -969,6 +969,8 @@ document.getElementById(stage+'-save-status').style.display='none';
         this.render('win');
       }
       if(stage==='done'&&(field==='actual_cost'||field==='actual_revenue'||field==='business_segment'||field==='time'||field==='profit_included'||field==='amount'||field==='biz_type'||(field==='person'&&(this._personFilter||[]).length))){this.render('done');}
+      // 未筛选时改 person 也刷新面板选项保鲜（防陈旧列表+索引反查错位；筛选生效时与整表重渲重叠双刷无害；终审 Important#1，2026-12-15）
+      if(stage==='done'&&field==='person')this._refreshPersonPanel();
     },
 
     toggleQuotes(id){var el=document.getElementById('quotes-'+id);el.style.display=el.style.display==='none'?'':'none';if(el.style.display!=='none')this.renderQuotes(id)},
