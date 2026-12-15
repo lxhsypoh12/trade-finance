@@ -100,9 +100,9 @@
   .kp-fbtn-txt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #view-stats-keyproj .stats-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   html { scrollbar-gutter: stable; }
-  .kp-panel { position: absolute; top: 100%; left: 0; z-index: 50; background: #fff; color: #2d3748; border: 1px solid #cbd5e0; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.12); padding: 8px; min-width: 200px; max-height: 280px; overflow: auto; }
-  /* 完成阶段负责人筛选按钮挂在 .stats-table thead th（color:#fff）内，文字颜色会继承表头白色；必须显式深色，且 _syncPersonSum 清空 style.color 后回落到本规则而非白字（2026-12-15 用户实测白底白字修复） */
-  #done-person-btn { color: #2d3748; }
+  .kp-panel { position: absolute; top: 100%; left: 0; z-index: 50; background: #fff; color: #2d3748; font-weight: normal; border: 1px solid #cbd5e0; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.12); padding: 8px; min-width: 200px; max-height: 280px; overflow: auto; }
+  /* 完成阶段负责人筛选按钮挂在 .stats-table thead th（color:#fff;font-weight:600）内，文字颜色/字重会继承表头；必须显式深色+正常字重（用户要求与业务板块下拉框一致，2026-12-15），且 _syncPersonSum 清空 style.color 后回落到本规则而非白字 */
+  #done-person-btn { color: #2d3748; font-weight: normal; }
   .kp-panel input[type="text"] { width: 100%; box-sizing: border-box; font-size: 12px; padding: 4px 8px; margin-bottom: 6px; border: 1px solid #e2e8f0; border-radius: 4px; }
   .kp-panel label { display: block; font-size: 12px; padding: 2px 0; cursor: pointer; white-space: nowrap; }
   .home-card.card-invoice { border-top-color: #b7791f; }
@@ -906,7 +906,7 @@
     // 面板 fixed 定位（.stats-table-wrapper overflow-x:auto 会裁剪 absolute）；选项 onchange 走索引反查防注入（照 KeyProjStats I-1 惯例）。
     _personOpts(){var seen={},vals=[],d=this._cache.done||[];for(var i=0;i<d.length;i++){var v=String(d[i].person==null?'':d[i].person).trim();if(!v||seen[v])continue;seen[v]=1;vals.push(v)}vals.sort(function(a,b){return a.localeCompare(b,'zh')});return vals},
     _personSumText(){var a=this._personFilter||[];return a.length===0?'全部':(a.length===1?a[0]:a[0]+' 等'+a.length+'项')},
-    togglePersonPanel(){var p=document.getElementById('done-person-panel'),b=document.getElementById('done-person-btn');if(!p||!b)return;var show=p.style.display==='none';p.style.display=show?'block':'none';if(show){this._refreshPersonPanel();this._syncPersonSum();var r=b.getBoundingClientRect();var top=r.bottom+4;if(top+290>window.innerHeight)top=Math.max(8,r.top-290);p.style.left=Math.max(8,Math.min(r.left,window.innerWidth-220))+'px';p.style.top=top+'px'}},
+    togglePersonPanel(){var p=document.getElementById('done-person-panel'),b=document.getElementById('done-person-btn');if(!p||!b)return;var show=p.style.display==='none';p.style.display=show?'block':'none';if(show){this._refreshPersonPanel();this._syncPersonSum();var r=b.getBoundingClientRect();var top=r.bottom+4;if(top+290>window.innerHeight)top=Math.max(8,r.top-290);var pw=p.offsetWidth||220;p.style.left=Math.max(8,Math.min(r.left+r.width/2-pw/2,window.innerWidth-pw-8))+'px';p.style.top=top+'px'}},
     personSearch(kw){kw=String(kw||'').trim();if(!kw)this._personFilter=[];else{var lo=kw.toLowerCase();this._personFilter=this._personOpts().filter(function(v){return v.toLowerCase().indexOf(lo)>=0})}this.render('done',true)},
     togglePersonOptIdx(idx,checked){var v=this._personOpts()[idx];if(v==null)return;var a=this._personFilter,ix=a.indexOf(v);if(checked&&ix<0)a.push(v);if(!checked&&ix>=0)a.splice(ix,1);this.render('done',true)},
     clearPersonFilter(){this._personFilter=[];var s=document.getElementById('done-person-search');if(s)s.value='';this.render('done',true)},
