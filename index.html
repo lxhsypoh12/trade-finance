@@ -3271,7 +3271,46 @@ document.getElementById(stage+'-save-status').style.display='none';
       var err=document.getElementById('rcv-error');
       if(this._loadError){if(err){err.textContent='加载完成阶段数据失败：请检查网络后重试';err.style.display='block'}return}
       if(err)err.style.display='none';
-      /* Task2: renderDetail; Task3: _buildToolbar+renderSummary */
+      this.renderDetail();
+      /* Task3: _buildToolbar+renderSummary */
+    },
+    // 11 数据列值单源（渲染与 Excel 导出共用，防列序漂移——照 KeyProjStats._dataVals 惯例）：
+    // [项目名称,区域,城投公司,业务规模,业务类型,完成时间,负责人,利润,收入,已回款,待回款]；金额4列 toFixed(2) 字符串。
+    // 已回款=收入合计−待回款（主定义，恒等式按构造成立；≤0 未核对收入项计入已回款为定义内边界，见设计文档）
+    _dataVals(r){
+      var d=parseDetail(r),iS=0,k;
+      if(d){for(k in(d.income||{}))iS+=parseFloat(d.income[k])||0}
+      else{iS=parseFloat(r.actual_revenue||0)||0}
+      var pd=pendingReceive(r);
+      var pname=String(r.project_name==null?'':r.project_name).trim();
+      var amt=parseFloat(r.amount);
+      return[pname?pname:'(未填项目名)',
+        String(r.region==null?'':r.region),String(r.company==null?'':r.company),
+        (r.amount==null||String(r.amount).trim()===''||isNaN(amt))?'-':amt,
+        String(r.biz_type==null?'':r.biz_type),String(r.time==null?'':r.time),String(r.person==null?'':r.person),
+        effProfit(r).toFixed(2),iS.toFixed(2),(iS-pd).toFixed(2),pd.toFixed(2)];
+    },
+    // 明细行集（渲染/汇总/导出三处共用）：Task4 在此叠加维度勾选过滤、Task5 叠加只看待回款；完成时间降序、空/不可解析排最后
+    _detailRows(){
+      return this._rows.slice().sort(function(a,b){return doneTimeVal(b)-doneTimeVal(a)});
+    },
+    renderDetail(){
+      var list=this._detailRows(),tb=document.getElementById('rcv-detail-tbody'),cnt=document.getElementById('rcv-count');
+      if(cnt)cnt.textContent=list.length;
+      if(!tb)return;
+      if(!list.length){tb.innerHTML='<tr><td colspan="12" class="empty-hint">暂无完成阶段项目</td></tr>';return}
+      var html='';
+      for(var i=0;i<list.length;i++){
+        var r=list[i],v=this._dataVals(r);
+        // 行着色（阈值0.005同规格）：待回>0红、待回≈0且收入>0绿、无收入不着色——复用贷款统计红绿惯例
+        var pend=parseFloat(v[10]),inc=parseFloat(v[8]);
+        var cls=pend>0.005?'loan-row-red':(inc>0?'loan-row-green':'');
+        var row='<tr'+(cls?' class="'+cls+'"':'')+'>';
+        for(var j=0;j<v.length;j++)row+='<td><span class="readonly-cell">'+escHtml(v[j]==null?'':v[j])+'</span></td>';
+        row+='<td><button class="loan-action-btn" onclick="showView(\'stats-done\')">✏️ 去修改</button></td></tr>';
+        html+=row;
+      }
+      tb.innerHTML=html;
     }
   };
 
