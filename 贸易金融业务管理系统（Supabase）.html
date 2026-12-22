@@ -3282,9 +3282,82 @@ document.getElementById(stage+'-save-status').style.display='none';
       var dims=['region','company'],html='<span style="font-size:13px;color:#4a5568;margin-right:4px">汇总维度：</span>';
       for(var i=0;i<dims.length;i++){var d=dims[i];
         html+='<button type="button" class="rcv-dim-btn'+(this._dim===d?' active':'')+'" onclick="ReceiveStats.setDim(\''+d+'\')">按'+this._FLABEL[d]+'汇总</button>';}
-      /* Task4: 筛选面板 span 追加于此 */
+      // 筛选面板（照 done 负责人面板终版）：fixed 定位（rect 居中、下方放不下上翻、视口钳位、offsetWidth=0 回退220）；onchange 索引反查防注入；选项文本 escHtml
+      html+='<span class="kp-filter" id="rcv-filter" style="margin-left:8px"><button type="button" id="rcv-filter-btn" style="width:150px" onclick="ReceiveStats.togglePanel()"><span class="kp-fbtn-txt">🔍 '+this._FLABEL[this._dim]+'：<b id="rcv-dim-sum">全部</b></span></button>'
+        +'<div class="kp-panel" id="rcv-panel" style="display:none;position:fixed">'
+        +'<input type="text" id="rcv-search" placeholder="输入关键词自动勾选…" oninput="ReceiveStats.rcvSearch(this.value)">'
+        +'<div id="rcv-opts"></div>'
+        +'<div style="margin-top:6px;text-align:right"><button type="button" style="font-size:11px;color:#e53e3e;background:none;border:none;cursor:pointer" onclick="ReceiveStats.clearField()">清空本组</button></div>'
+        +'</div></span>';
       tb.innerHTML=html;
+      this._refreshPanel();this._syncSum();
     },
+    // 选项=全部 _rows 当前维度 distinct 非空值（不受勾选/只看待回款影响，防勾选值悄然失效），zh 排序；'(空)'不入选项（同看板 _optsFor 惯例）
+    _optsFor(){
+      var dim=this._dim,seen={},vals=[];
+      for(var i=0;i<this._rows.length;i++){
+        var v=String(this._rows[i][dim]==null?'':this._rows[i][dim]).trim();
+        if(!v||seen[v])continue;seen[v]=1;vals.push(v);
+      }
+      vals.sort(function(a,b){return a.localeCompare(b,'zh')});
+      return vals;
+    },
+    togglePanel(){
+      var p=document.getElementById('rcv-panel'),b=document.getElementById('rcv-filter-btn');if(!p||!b)return;
+      var show=p.style.display==='none';p.style.display=show?'block':'none';
+      if(show){this._refreshPanel();this._syncSum();
+        var r=b.getBoundingClientRect(),top=r.bottom+4;
+        if(top+290>window.innerHeight)top=Math.max(8,r.top-290);
+        var pw=p.offsetWidth||220;
+        p.style.left=Math.max(8,Math.min(r.left+r.width/2-pw/2,window.innerWidth-pw-8))+'px';p.style.top=top+'px';}
+    },
+    _refreshPanel(){
+      var box=document.getElementById('rcv-opts');if(!box)return;
+      var vals=this._optsFor(),sel=this._f[this._dim],html='';
+      for(var i=0;i<vals.length;i++){var v=vals[i];
+        html+='<label><input type="checkbox" '+(sel.indexOf(v)>=0?'checked':'')+' onchange="ReceiveStats.toggleOptIdx('+i+',this.checked)"> '+escHtml(v)+'</label>';}
+      if(!vals.length)html='<div style="font-size:11px;color:#a0aec0">暂无可选值</div>';
+      box.innerHTML=html;
+    },
+    _syncSum(){
+      var arr=this._f[this._dim];
+      var s=document.getElementById('rcv-dim-sum');
+      if(s)s.textContent=arr.length===0?'全部':(arr.length===1?arr[0]:arr[0]+' 等'+arr.length+'项');
+      var btn=document.getElementById('rcv-filter-btn');
+      if(btn){if(arr.length){btn.style.color='#2b6cb0';btn.style.borderColor='#2b6cb0'}else{btn.style.color='';btn.style.borderColor=''}}
+      // ✕清空筛选可见性=当前维度勾选非空（清除动作本身清两维度）；按钮静态放 stats-actions 行不进工具条（照看板 2026-11-29 教训）
+      var cb=document.getElementById('rcv-clear-btn');if(cb)cb.style.display=arr.length?'':'none';
+    },
+    // 关键词联想（照 kpSearch 语义）：小写子串命中集整体替换勾选；空关键词=不筛选
+    rcvSearch(kw){
+      kw=String(kw||'').trim();
+      if(!kw)this._f[this._dim]=[];
+      else{var lo=kw.toLowerCase();this._f[this._dim]=this._optsFor().filter(function(v){return v.toLowerCase().indexOf(lo)>=0})}
+      this._applyFilters();
+    },
+    // 索引反查防注入（照 KeyProjStats I-1 惯例）：用户可控文本不拼入内联 onchange 的 JS 源码
+    toggleOptIdx(idx,checked){
+      var v=this._optsFor()[idx];
+      if(v==null)return;
+      this.toggleOpt(v,checked);
+    },
+    toggleOpt(val,checked){
+      var arr=this._f[this._dim],ix=arr.indexOf(val);
+      if(checked&&ix<0)arr.push(val);
+      if(!checked&&ix>=0)arr.splice(ix,1);
+      this._applyFilters();
+    },
+    clearField(){
+      this._f[this._dim]=[];var si=document.getElementById('rcv-search');if(si)si.value='';
+      this._applyFilters();
+    },
+    // 清空筛选：清两维度勾选+搜索框；不重置「只看待回款」开关（开关是独立视角不是筛选）
+    clearFilters(){
+      this._f.region=[];this._f.company=[];
+      var si=document.getElementById('rcv-search');if(si)si.value='';
+      this._applyFilters();
+    },
+    _applyFilters(){this._refreshPanel();this._syncSum();this.renderSummary();this.renderDetail();},
     setDim(d){
       if(d!=='region'&&d!=='company')return;
       this._dim=d;
@@ -3338,9 +3411,16 @@ document.getElementById(stage+'-save-status').style.display='none';
         String(r.biz_type==null?'':r.biz_type),String(r.time==null?'':r.time),String(r.person==null?'':r.person),
         effProfit(r).toFixed(2),iS.toFixed(2),(iS-pd).toFixed(2),pd.toFixed(2)];
     },
-    // 明细行集（渲染/汇总/导出三处共用）：Task4 在此叠加维度勾选过滤、Task5 叠加只看待回款；完成时间降序、空/不可解析排最后
+    // 明细行集（渲染/汇总/导出三处共用）：过滤链固定顺序=当前维度勾选→（Task5:只看待回款）→完成时间降序（空/不可解析排最后）；非当前维度勾选不生效（独立记忆）
     _detailRows(){
-      return this._rows.slice().sort(function(a,b){return doneTimeVal(b)-doneTimeVal(a)});
+      var dim=this._dim,sel=this._f[dim],out=[],i;
+      for(i=0;i<this._rows.length;i++){
+        var r=this._rows[i];
+        if(sel.length&&sel.indexOf(String(r[dim]==null?'':r[dim]).trim())<0)continue;
+        out.push(r);
+      }
+      out.sort(function(a,b){return doneTimeVal(b)-doneTimeVal(a)});
+      return out;
     },
     renderDetail(){
       var list=this._detailRows(),tb=document.getElementById('rcv-detail-tbody'),cnt=document.getElementById('rcv-count');
@@ -3377,6 +3457,8 @@ document.getElementById(stage+'-save-status').style.display='none';
   if(qElType)qElType.addEventListener('change',recalcQuote);
   // 完成阶段负责人筛选面板：点面板/按钮以外区域自动关闭（contains 豁免内部点击；isConnected 守卫——点选项 checkbox 时 change 同步重建面板、旧节点脱链，document 阶段的 e.target 已不在 DOM，无守卫会误关，2026-12-14）
   document.addEventListener('click',function(e){var w=document.getElementById('done-person-filter'),p=document.getElementById('done-person-panel');if(p&&p.style.display!=='none'&&w&&e.target&&e.target.isConnected&&!w.contains(e.target))p.style.display='none'});
+  // 回款汇总筛选面板：点面板外自动关闭（同 done 负责人面板终版：contains 豁免内部点击＋isConnected 守卫——点选项时 change 同步重建面板、旧节点脱链，无守卫会误关）
+  document.addEventListener('click',function(e){var w=document.getElementById('rcv-filter'),p=document.getElementById('rcv-panel');if(p&&p.style.display!=='none'&&w&&e.target&&e.target.isConnected&&!w.contains(e.target))p.style.display='none'});
   applyLabels('bill');
   showView('home');
 })();
