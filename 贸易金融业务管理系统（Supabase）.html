@@ -3264,7 +3264,7 @@ document.getElementById(stage+'-save-status').style.display='none';
   };
 
   // ===== 回款汇总（2026-12-22 上线）：完成阶段全行零过滤，已回款=收入合计−待回款（恒等式），汇总在上明细在下，规格见 docs/superpowers/specs =====
-  var ReceiveStats={_rows:[],_loadError:false,_dim:'region',_f:{region:[],company:[]},_onlyPending:false,
+  var ReceiveStats={_rows:[],_loadError:false,_dim:'region',_f:{region:[],company:[]},_search:{region:'',company:''},_onlyPending:false,
     async load(){
       try{var data=await sbGet('done');if(Array.isArray(data)){this._rows=data;this._loadError=false}else{this._rows=[];this._loadError=true}}
       catch(e){this._rows=[];this._loadError=true}
@@ -3272,7 +3272,12 @@ document.getElementById(stage+'-save-status').style.display='none';
     async render(){
       await this.load();
       var err=document.getElementById('rcv-error');
-      if(this._loadError){if(err){err.textContent='加载完成阶段数据失败：请检查网络后重试';err.style.display='block'}return}
+      if(this._loadError){
+        if(err){err.textContent='加载完成阶段数据失败：请检查网络后重试';err.style.display='block'}
+        // 失败路径同步清空两表（防上次成功的旧数据残留误导催收——终审 Important#1，照 KeyProjStats.render 清表惯例；_rows 已清空，直接渲染即空态+合计全0）
+        this.renderSummary();this.renderDetail();
+        return;
+      }
       if(err)err.style.display='none';
       this._buildToolbar();this.renderSummary();this.renderDetail();
     },
@@ -3290,11 +3295,12 @@ document.getElementById(stage+'-save-status').style.display='none';
         +'<div style="margin-top:6px;text-align:right"><button type="button" style="font-size:11px;color:#e53e3e;background:none;border:none;cursor:pointer" onclick="ReceiveStats.clearField()">清空本组</button></div>'
         +'</div></span>';
       tb.innerHTML=html;
+      var si=document.getElementById('rcv-search');if(si)si.value=this._search[this._dim]||'';// 工具条重建后回填当前维度搜索记忆（终审#3）
       this._refreshPanel();this._syncSum();
     },
     // 选项=全部 _rows 当前维度 distinct 非空值（不受勾选/只看待回款影响，防勾选值悄然失效），zh 排序；'(空)'不入选项（同看板 _optsFor 惯例）
     _optsFor(){
-      var dim=this._dim,seen={},vals=[];
+      var dim=this._dim,seen=Object.create(null),vals=[];
       for(var i=0;i<this._rows.length;i++){
         var v=String(this._rows[i][dim]==null?'':this._rows[i][dim]).trim();
         if(!v||seen[v])continue;seen[v]=1;vals.push(v);
@@ -3328,11 +3334,14 @@ document.getElementById(stage+'-save-status').style.display='none';
       // ✕清空筛选可见性=当前维度勾选非空（清除动作本身清两维度）；按钮静态放 stats-actions 行不进工具条（照看板 2026-11-29 教训）
       var cb=document.getElementById('rcv-clear-btn');if(cb)cb.style.display=arr.length?'':'none';
     },
-    // 关键词联想（照 kpSearch 语义）：小写子串命中集整体替换勾选；空关键词=不筛选
+    // 关键词联想（照 kpSearch 语义）：小写子串命中集整体替换勾选；空关键词=不筛选；文本按维度独立记忆（终审#3，规格 ReviewFocus#5）
     rcvSearch(kw){
-      kw=String(kw||'').trim();
-      if(!kw)this._f[this._dim]=[];
-      else{var lo=kw.toLowerCase();this._f[this._dim]=this._optsFor().filter(function(v){return v.toLowerCase().indexOf(lo)>=0})}
+      kw=String(kw||'');
+      this._search[this._dim]=kw;
+      var si=document.getElementById('rcv-search');if(si&&si.value!==kw)si.value=kw;
+      var t=kw.trim();
+      if(!t)this._f[this._dim]=[];
+      else{var lo=t.toLowerCase();this._f[this._dim]=this._optsFor().filter(function(v){return v.toLowerCase().indexOf(lo)>=0})}
       this._applyFilters();
     },
     // 索引反查防注入（照 KeyProjStats I-1 惯例）：用户可控文本不拼入内联 onchange 的 JS 源码
@@ -3348,12 +3357,14 @@ document.getElementById(stage+'-save-status').style.display='none';
       this._applyFilters();
     },
     clearField(){
-      this._f[this._dim]=[];var si=document.getElementById('rcv-search');if(si)si.value='';
+      this._f[this._dim]=[];this._search[this._dim]='';
+      var si=document.getElementById('rcv-search');if(si)si.value='';
       this._applyFilters();
     },
-    // 清空筛选：清两维度勾选+搜索框；不重置「只看待回款」开关（开关是独立视角不是筛选）
+    // 清空筛选：清两维度勾选+搜索记忆；不重置「只看待回款」开关（开关是独立视角不是筛选）
     clearFilters(){
       this._f.region=[];this._f.company=[];
+      this._search.region='';this._search.company='';
       var si=document.getElementById('rcv-search');if(si)si.value='';
       this._applyFilters();
     },
@@ -3365,7 +3376,7 @@ document.getElementById(stage+'-save-status').style.display='none';
     },
     // 汇总分组（渲染与 Excel 导出单源）：按 _dim 累加四项金额；维度值空→'(空)'组（zh 排序固定最后，不可勾选）
     _sumRows(){
-      var dim=this._dim,list=this._detailRows(),map={},order=[];
+      var dim=this._dim,list=this._detailRows(),map=Object.create(null),order=[];// 无原型对象：防维度值为 __proto__/constructor 等原型键时分组行被吞、合计对不上（终审#2）
       for(var i=0;i<list.length;i++){
         var r=list[i],v=this._dataVals(r);
         var key=String(r[dim]==null?'':r[dim]).trim()||'(空)';
