@@ -137,7 +137,7 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
 - `FinanceStats.render()` — 加载数据（done/finance_costs/subsidiary_companies）并渲染三大区块
 - `FinanceStats.renderSummary()` — ①利润汇总。**finAggregate 口径**：项目收入=Σ勾选自营行利润合计（effProfit，万元）；成本支出=finance_costs 中 fixed/chain/reimburse ÷10000；其他支出=other ÷10000；合计=收入−成本−其他。列布局按所选年分段：≤2026 为「小计|上一年|当年|1-3季度|10-12月」，≥2027（`FIN_MONTHLY_YEAR`）为「小计|上一年|当年|12个月」
 - `FinanceStats.openAddMonth()` / `addMonthCol()` / `removeMonthCol(key)` — ＋加月份列（localStorage `finance_extra_months` 记忆，仅本浏览器有效）
-- `FinanceStats.renderRevenue()` — ②项目收入明细（只读同步 done 表勾选自营行，21 列含操作列，✏️去修改 跳完成表）
+- `FinanceStats.renderRevenue()` — ②项目收入明细（只读同步 done 表勾选自营行，21 列含操作列，✏️去修改 跳完成表）；利润合计/收入小计/支出小计 三列数据行与合计行加粗（`.fin-rev-sum{font-weight:700}`，2026-12-22 用户要求，仅页面显示、导出不带样式）
 - `FinanceStats.renderTabs()` / `setTab(t)` / `renderCosts()` — ③成本录入四页签（FIN_TABS：fixed/chain/reimburse/other）
 - `FinanceStats.addRecord()` / `startEdit(id)` / `saveEdit(id)` / `cancelEdit()` / `deleteRecord(id)` — 成本行内 CRUD（期间选择器仅 全年/月 两档；历史季度记录编辑回显全年、保存转年粒度）
 - `FinanceStats.exportExcel()` / `exportPDF()` — 导出：Excel 单文件三段表（汇总含追加列所见即所得＋收入明细 20 列＋成本明细全页签合并，xlsText 防注入＋BOM）；PDF 打印注入标题「贸易板块利润情况」

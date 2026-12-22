@@ -638,6 +638,7 @@
 .fin-tab-btn{font-size:13px;padding:6px 16px;border-radius:6px 6px 0 0;border:1px solid #cbd5e0;border-bottom:none;background:#edf2f7;cursor:pointer;margin-right:4px;color:#4a5568}
 .fin-tab-btn.active{background:#fff;color:#6b46c1;font-weight:700}
 .fin-row-warn{background:#fffaf0!important}
+.fin-rev-sum{font-weight:700}/* 项目收入明细：利润合计/收入小计/支出小计 三列加粗（用户要求 2026-12-22） */
 .profit-subtotal{display:flex;justify-content:space-between;padding:6px 10px;background:#f7fafc;border-radius:6px;font-size:13px;font-weight:700;color:#2d3748;margin-bottom:4px}
 .profit-total-bar{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:10px 14px;background:#f0fff4;border:2px solid #38a169;border-radius:8px;font-size:15px;font-weight:700;color:#276749}
 .profit-fallback-note{margin-top:10px;padding:8px 10px;background:#fefcbf;border:1px solid #f6e05e;border-radius:6px;font-size:12px;color:#744210}
@@ -2305,14 +2306,14 @@ document.getElementById(stage+'-save-status').style.display='none';
         html+='<tr'+(warn?' class="fin-row-warn"':'')+'><td>'+(j+1)+'</td>';
         html+='<td>'+(pname?escHtml(pname):'(未填项目名)')+'</td>';
         html+='<td>'+escHtml(r.region||'-')+'</td><td>'+escHtml(r.company||'-')+'</td><td>'+(r.time?escHtml(r.time):'-')+'</td>';
-        html+='<td>'+v[0].toFixed(2)+'</td><td>'+v[1].toFixed(2)+'</td>';
+        html+='<td class="fin-rev-sum">'+v[0].toFixed(2)+'</td><td class="fin-rev-sum">'+v[1].toFixed(2)+'</td>';// 利润合计/收入小计加粗
         for(i=0;i<incN;i++)html+='<td>'+amt(v[2+i])+'</td>';
-        html+='<td>'+v[6].toFixed(2)+'</td>';
+        html+='<td class="fin-rev-sum">'+v[6].toFixed(2)+'</td>';// 支出小计加粗
         for(i=0;i<expN;i++)html+='<td>'+amt(v[7+i])+'</td>';
         html+='<td><button class="loan-action-btn" onclick="showView(\'stats-done\')">✏️ 去修改</button></td></tr>';
       }
       html+='</tbody><tfoot><tr><td>合计</td><td></td><td></td><td></td><td></td>';
-      for(i=0;i<15;i++)html+='<td>'+sums[i].toFixed(2)+'</td>';
+      for(i=0;i<15;i++)html+='<td'+((i===0||i===1||i===6)?' class="fin-rev-sum"':'')+'>'+sums[i].toFixed(2)+'</td>';// 合计行同三列加粗
       html+='<td></td></tr></tfoot>';
       document.getElementById('fin-rev-table').innerHTML=html;
     },
