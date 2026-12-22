@@ -169,7 +169,8 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
 - `_dataVals(r)` 11 值单源（渲染与 Excel 导出共用防列序漂移，金额 toFixed(2) 字符串）；`_detailRows()` 过滤链固定顺序=当前维度勾选→只看待回款→降序（渲染/汇总/导出三处共用）
 - 筛选：「按区域/按城投公司」维度二选（`.rcv-dim-btn` 照 fin-year-btn 样式独立类名）＋值勾选面板（复用 `.kp-panel`：fixed 定位 rect 居中上翻钳位、关键词替换式 `rcvSearch`、索引反查 `toggleOptIdx` 防注入、点外关闭＋isConnected 守卫，照 done 负责人面板终版）；**两维度勾选独立记忆、非当前维度不生效**；「(空)」不入选项、筛选生效时空值行被滤除（同看板语义）；「✕ 清空筛选」清两维度＋搜索框、**不重置**只看待回款开关、可见性=当前维度勾选非空
 - 「只看待回款」开关：明细与汇总**同时**过滤（保持明细加总=汇总合计恒等）；选项列表始终按全部行生成（防勾选值悄然失效）
-- 导出：Excel=真 xlsx（复用 `InvoiceStats._ensureXLSX`，单工作表「回款汇总」两段表：汇总块＋明细块、!merges 标题合并、金额 cellVal 数值化、随筛选所见即所得、文件名 `回款汇总_YYYYMMDD.xlsx`、加载失败 alert 与看板逐字一致）；PDF=照页面打印（标题注入/隐藏按钮工具条错误条开关label/500ms 还原）
+- 合计行：汇总表 tfoot 合计＋**明细表 tfoot 合计行**（2026-12-22 用户要求：四金额落在各自明细列正下方、文本列留空、随筛选联动、空数据显示全 0；两 tfoot 加粗 `#rcv-sum-tfoot td,#rcv-detail-tfoot td{font-weight:700}`）；四处合计（汇总 tfoot/明细 tfoot/Excel 两段尾行）共用 `_totals()` 单源防口径漂移
+- 导出：Excel=真 xlsx（复用 `InvoiceStats._ensureXLSX`，单工作表「回款汇总」两段表：汇总块（含合计行）＋明细块（**尾行合计**，金额对齐第 8-11 列位、序号列占第 0 位）、!merges 标题合并、金额 cellVal 数值化、随筛选所见即所得、文件名 `回款汇总_YYYYMMDD.xlsx`、加载失败 alert 与看板逐字一致）；PDF=照页面打印（标题注入/隐藏按钮工具条错误条开关label/500ms 还原）
 - 不推飞书日报、无密码门；测试 `/e/tmp/sdd-test/receive.test.mjs`（120 项）；设计/计划文档 `docs/superpowers/specs|plans/2026-12-22-回款汇总*`
 
 ## 行着色规则（贷款统计）
