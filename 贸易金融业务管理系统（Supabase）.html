@@ -518,7 +518,7 @@
     <div id="rcv-error" style="display:none"></div>
     <h3 class="kp-sec-title">📊 回款汇总（<span id="rcv-sum-dim-label">按区域</span>）</h3>
     <div class="stats-table-wrapper"><table class="stats-table" id="rcv-sum-table"><thead id="rcv-sum-thead"></thead><tbody id="rcv-sum-tbody"></tbody><tfoot id="rcv-sum-tfoot"></tfoot></table></div>
-    <h3 class="kp-sec-title">📋 项目回款明细（<span id="rcv-count">0</span> 条）</h3>
+    <h3 class="kp-sec-title">📋 项目回款明细（<span id="rcv-count">0</span> 条）<span class="rcv-legend">行底色：<i style="background:#fed7d7"></i>待回款&gt;0（需催收） <i style="background:#c6f6d5"></i>已收齐 <i style="background:#fff"></i>无收入</span></h3>
     <div class="stats-table-wrapper"><table class="stats-table" id="rcv-detail-table"><thead><tr><th>项目名称</th><th>区域</th><th>城投公司</th><th>业务规模(万元)</th><th>业务类型</th><th>完成时间</th><th>负责人</th><th>实际利润(万元)</th><th>收入合计(万元)</th><th>已回款金额(万元)</th><th>待回款金额(万元)</th><th style="width:90px">操作</th></tr></thead><tbody id="rcv-detail-tbody"></tbody></table></div>
   </div>
 </div>
@@ -658,6 +658,9 @@
 /* 回款汇总维度切换按钮（照 .fin-year-btn 样式，独立类名防与财务看板耦合） */
 .rcv-dim-btn{font-size:12px;padding:4px 14px;border-radius:6px;border:1px solid #cbd5e0;background:#fff;cursor:pointer;margin-right:6px;color:#4a5568}
 .rcv-dim-btn.active{background:#6b46c1;border-color:#6b46c1;color:#fff;font-weight:700}
+/* 明细标题旁行底色图例（2026-12-22 用户要求）：色块与 loan-row-red/green 实际行色一致 */
+.rcv-legend{font-weight:normal;font-size:11px;color:#718096;margin-left:12px}
+.rcv-legend i{display:inline-block;width:10px;height:10px;border:1px solid #cbd5e0;border-radius:2px;vertical-align:-1px;margin:0 3px 0 6px}
 .profit-subtotal{display:flex;justify-content:space-between;padding:6px 10px;background:#f7fafc;border-radius:6px;font-size:13px;font-weight:700;color:#2d3748;margin-bottom:4px}
 .profit-total-bar{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:10px 14px;background:#f0fff4;border:2px solid #38a169;border-radius:8px;font-size:15px;font-weight:700;color:#276749}
 .profit-fallback-note{margin-top:10px;padding:8px 10px;background:#fefcbf;border:1px solid #f6e05e;border-radius:6px;font-size:12px;color:#744210}
