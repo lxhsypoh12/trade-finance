@@ -94,6 +94,7 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
 💹 财务板块（max-width: 1008px，每行3张；后续财务类模块新增到此标题下）
   └── 💹 财务看板（有前端密码门，不推送飞书日报）
   └── 🧾 自营发票统计（上传模版自动入库 / 筛选 / 导出Excel，不推送飞书日报）
+  └── 📥 回款汇总（完成阶段全项目回款清单 · 按区域/城投汇总，不推送飞书日报，2026-12-22 新增）
 ```
 
 - 卡片容器：`.home-cards`，`justify-content: flex-start`，`max-width: 1008px`
@@ -160,6 +161,16 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
 - 数据列单源：`_dataVals(stage,r)` 由渲染与 Excel 导出共用（防列序漂移，done 金额列序=利润|收入|待回款|支出）
 - 不推送飞书日报
 - 部署记录：2026-11-28 用户已在 Supabase 后台执行加列 SQL（key_project/progress/obstacle/progress_updated_at），加列前全表备份 `E:\AI\数据备份\trade_stats备份_2026-11-28重点看板加列前.json`（86 行）
+
+### `ReceiveStats` 对象（回款汇总，2026-12-22 上线）
+- 数据源：`sbGet('done')` 单次拉完成阶段**全部行、前端零过滤**（含未勾「计入利润」、非自营板块、非重点行——用户拍板：催收不该漏项目）；进入视图每次重拉；加载失败/非数组 → `#rcv-error` 降级提示
+- 口径（万元）：实际利润=`effProfit`；收入合计=有 profit_detail 时 Σincome、无则 actual_revenue 回退；待回款=`pendingReceive`；**已回款=收入合计−待回款**（主定义、恒等式按构造成立；≤0 的未核对收入项计入已回款为定义内边界）；「待回款>0」阈值统一 0.005（行着色与开关同口径）
+- 布局：汇总表在上（维度分组＋「(空)」组 zh 排序固定最后＋合计行=明细行直接累加）、明细在下 12 列（11 数据＋✏️去修改 跳完成表）；空项目名显示「(未填项目名)」（用户拍板）、业务规模空显示 `-`（有意选择非看板惯例）；明细 doneTimeVal 降序；行着色复用 loan-row-red（待回>0）/loan-row-green（待回≈0 且收入>0），收入 0 不着色
+- `_dataVals(r)` 11 值单源（渲染与 Excel 导出共用防列序漂移，金额 toFixed(2) 字符串）；`_detailRows()` 过滤链固定顺序=当前维度勾选→只看待回款→降序（渲染/汇总/导出三处共用）
+- 筛选：「按区域/按城投公司」维度二选（`.rcv-dim-btn` 照 fin-year-btn 样式独立类名）＋值勾选面板（复用 `.kp-panel`：fixed 定位 rect 居中上翻钳位、关键词替换式 `rcvSearch`、索引反查 `toggleOptIdx` 防注入、点外关闭＋isConnected 守卫，照 done 负责人面板终版）；**两维度勾选独立记忆、非当前维度不生效**；「(空)」不入选项、筛选生效时空值行被滤除（同看板语义）；「✕ 清空筛选」清两维度＋搜索框、**不重置**只看待回款开关、可见性=当前维度勾选非空
+- 「只看待回款」开关：明细与汇总**同时**过滤（保持明细加总=汇总合计恒等）；选项列表始终按全部行生成（防勾选值悄然失效）
+- 导出：Excel=真 xlsx（复用 `InvoiceStats._ensureXLSX`，单工作表「回款汇总」两段表：汇总块＋明细块、!merges 标题合并、金额 cellVal 数值化、随筛选所见即所得、文件名 `回款汇总_YYYYMMDD.xlsx`、加载失败 alert 与看板逐字一致）；PDF=照页面打印（标题注入/隐藏按钮工具条错误条开关label/500ms 还原）
+- 不推飞书日报、无密码门；测试 `/e/tmp/sdd-test/receive.test.mjs`（120 项）；设计/计划文档 `docs/superpowers/specs|plans/2026-12-22-回款汇总*`
 
 ## 行着色规则（贷款统计）
 - 🟢 `#c6f6d5`（绿色）：距到期日 > 2 个月
