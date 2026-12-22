@@ -3386,7 +3386,7 @@ document.getElementById(stage+'-save-status').style.display='none';
       if(th)th.innerHTML='<tr><th>'+this._FLABEL[this._dim]+'</th><th>实际利润(万元)</th><th>收入合计(万元)</th><th>已回款金额(万元)</th><th>待回款金额(万元)</th></tr>';
       if(!tbody)return;
       var groups=this._sumRows(),html='';
-      if(!groups.length){tbody.innerHTML='<tr><td colspan="5" class="empty-hint">暂无完成阶段项目</td></tr>'}
+      if(!groups.length){html='<tr><td colspan="5" class="empty-hint">暂无完成阶段项目</td></tr>'}
       else{for(i=0;i<groups.length;i++){var gp=groups[i];
         html+='<tr><td>'+escHtml(gp.key)+'</td><td>'+gp.profit.toFixed(2)+'</td><td>'+gp.income.toFixed(2)+'</td><td>'+gp.received.toFixed(2)+'</td><td>'+gp.pending.toFixed(2)+'</td></tr>';}}
       tbody.innerHTML=html;
@@ -3413,14 +3413,21 @@ document.getElementById(stage+'-save-status').style.display='none';
     },
     // 明细行集（渲染/汇总/导出三处共用）：过滤链固定顺序=当前维度勾选→（Task5:只看待回款）→完成时间降序（空/不可解析排最后）；非当前维度勾选不生效（独立记忆）
     _detailRows(){
-      var dim=this._dim,sel=this._f[dim],out=[],i;
+      var dim=this._dim,sel=this._f[dim],onlyP=this._onlyPending,out=[],i;
       for(i=0;i<this._rows.length;i++){
         var r=this._rows[i];
         if(sel.length&&sel.indexOf(String(r[dim]==null?'':r[dim]).trim())<0)continue;
+        if(onlyP&&!(pendingReceive(r)>0.005))continue;// 阈值0.005与行着色同口径
         out.push(r);
       }
       out.sort(function(a,b){return doneTimeVal(b)-doneTimeVal(a)});
       return out;
+    },
+    // 只看待回款：独立视角开关（非筛选）——明细与汇总同时过滤保持"明细加总=汇总合计"恒等；clearFilters 不重置；选项列表不受影响
+    togglePending(checked){
+      this._onlyPending=!!checked;
+      var cb=document.getElementById('rcv-pending-only');if(cb)cb.checked=this._onlyPending;
+      this.renderSummary();this.renderDetail();
     },
     renderDetail(){
       var list=this._detailRows(),tb=document.getElementById('rcv-detail-tbody'),cnt=document.getElementById('rcv-count');
