@@ -548,6 +548,9 @@
     <div class="pr-note" id="pr-month-note"></div>
     <h3 class="kp-sec-title">④ 公司整体口径（<span class="pr-year-label"></span>年）</h3>
     <div class="stats-table-wrapper"><table class="stats-table" id="pr-company-table"></table></div>
+    <h3 class="kp-sec-title">⑤ 年度趋势<span style="font-weight:normal;font-size:12px;color:#718096;margin-left:10px">（全部有数据年份 · 柱=收入/成本 · 线=利润/净利润 · 万元）</span></h3>
+    <div id="pr-trend-chart"></div>
+    <div class="stats-table-wrapper"><table class="stats-table" id="pr-trend-table"></table></div>
   </div>
 </div>
 <div id="view-stats-loan" style="display:none">
@@ -690,6 +693,10 @@
 .pr-year-btn{font-size:12px;padding:4px 14px;border-radius:6px;border:1px solid #cbd5e0;background:#fff;cursor:pointer;margin-right:6px;color:#4a5568}
 .pr-year-btn.active{background:#6b46c1;border-color:#6b46c1;color:#fff;font-weight:700}
 #view-profit-report tfoot td{font-weight:700;text-align:center;padding:4px 5px;vertical-align:middle}
+/* ⑤年度趋势图例（dataviz 规范：文字用墨色、色块承担系列识别；线系列图例用细条） */
+.pr-trend-legend{display:flex;gap:18px;font-size:12px;color:#4a5568;margin:6px 0 4px;flex-wrap:wrap}
+.prl-item i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.prl-item i.prl-line{height:3px;border-radius:2px;vertical-align:3px}
 /* 明细标题旁行底色图例（2026-12-22 用户要求）：色块与 loan-row-red/green 实际行色一致 */
 .rcv-legend{font-weight:normal;font-size:11px;color:#718096;margin-left:12px}
 .rcv-legend i{display:inline-block;width:10px;height:10px;border:1px solid #cbd5e0;border-radius:2px;vertical-align:-1px;margin:0 3px 0 6px}
@@ -3619,7 +3626,7 @@ document.getElementById(stage+'-save-status').style.display='none';
     },
     // 失败路径清表（照回款汇总终审 Important#1 惯例，防旧数据残留误导股东）
     _clearAll(){
-      var ids=['pr-seg-table','pr-type-self-table','pr-type-consult-table','pr-month-table','pr-company-table','pr-year-btns','pr-orphan-note','pr-opex-note','pr-type-note','pr-month-note'];
+      var ids=['pr-seg-table','pr-type-self-table','pr-type-consult-table','pr-month-table','pr-company-table','pr-trend-chart','pr-trend-table','pr-year-btns','pr-orphan-note','pr-opex-note','pr-type-note','pr-month-note'];
       for(var i=0;i<ids.length;i++){var e=document.getElementById(ids[i]);if(e)e.innerHTML=''}
     },
     async render(){
@@ -3683,7 +3690,7 @@ document.getElementById(stage+'-save-status').style.display='none';
     // 金额单元格：负数红色（阈值 0.005 同全局口径），①③④全部金额列统一走这里
     _amtTd(v){return '<td'+(v<-0.005?' style="color:#e53e3e"':'')+'>'+v.toFixed(2)+'</td>'},
     setYear(y){this._year=y;this._renderAll()},
-    _renderAll(){this.renderYearBtns();this.renderSeg();this.renderTypes();this.renderMonths();this.renderCompany();},
+    _renderAll(){this.renderYearBtns();this.renderSeg();this.renderTypes();this.renderMonths();this.renderCompany();this.renderTrend();},
     // 成本聚合：finParsePeriod 非 null 且 .y===y 归年（年/季/月粒度一律，同 finAggregate 惯例）；amount 元 ÷10000 转万元；坏期间行排除（与看板年份列口径一致）；未知 cost_type 忽略
     _costAgg(y){
       var out={fixed:0,chain:0,reimburse:0,tax:0,other:0},i;
@@ -3709,6 +3716,101 @@ document.getElementById(stage+'-save-status').style.display='none';
         +'<tr><td>税费（已计入自营板块）</td>'+this._amtTd(ca.tax)+'</tr>'
         +'<tr><td>其他支出</td>'+this._amtTd(ca.other)+'</tr>'
         +'</tbody><tfoot><tr><td>公司净利润</td>'+this._amtTd(net)+'</tr></tfoot>';
+    },
+    // ===== ⑤ 年度趋势（2026-12-30 用户需求，净利润第四线用户拍板）=====
+    // 手绘内联 SVG 单轴组合图（零图表库零CDN：矢量打印清晰、断网可用、JSDOM 可测）；配色=dataviz 验证调色板 slot1-4（蓝收入/橙成本/青利润/黄净利润），
+    // 利润实线圆点 vs 净利润虚线方点（形状+线型双重编码，识别不靠颜色单通道）；图必配数据表（无障碍）；年份=有数据年份（不强含当前年防空零柱）
+    _trendYears(){
+      var ys={},i,p,v;
+      for(i=0;i<this._cache.costs.length;i++){p=finParsePeriod(this._cache.costs[i].period);if(p)ys[p.y]=1}
+      for(i=0;i<this._cache.done.length;i++){v=doneTimeVal(this._cache.done[i]);if(v)ys[Math.floor(v/10000)]=1}
+      return Object.keys(ys).map(Number).sort(function(a,b){return a-b});
+    },
+    // 口径与①合计同源：inc/exp/profit=Σ_segAgg（自营已含自营经营成本）；net=profit−报销−其他（=④净利润）
+    _trendData(){
+      var years=this._trendYears(),out=[],i,j;
+      for(i=0;i<years.length;i++){
+        var y=years[i],aggs=this._segAgg(y),inc=0,exp=0,pf=0;
+        for(j=0;j<aggs.length;j++){inc+=aggs[j].inc;exp+=aggs[j].exp;pf+=aggs[j].profit}
+        var ca=this._costAgg(y);
+        out.push({y:y,inc:inc,exp:exp,profit:pf,net:pf-ca.reimburse-ca.other});
+      }
+      return out;
+    },
+    renderTrend(){
+      var box=document.getElementById('pr-trend-chart');if(!box)return;
+      var data=this._trendData(),i;
+      var leg='<div class="pr-trend-legend">'
+        +'<span class="prl-item"><i style="background:#257de0"></i>收入</span>'
+        +'<span class="prl-item"><i style="background:#f47230"></i>成本</span>'
+        +'<span class="prl-item"><i class="prl-line" style="background:#00b894"></i>利润</span>'
+        +'<span class="prl-item"><i class="prl-line" style="background:#f2a600"></i>净利润</span>'
+        +'</div>';
+      if(!data.length){box.innerHTML=leg+'<div class="pr-note">暂无年度数据</div>';this._renderTrendTable(data);return}
+      var W=960,H=340,mL=64,mR=110,mT=16,mB=44;
+      var pw=W-mL-mR,ph=H-mT-mB;
+      var lo=0,hi=0;
+      for(i=0;i<data.length;i++){
+        if(data[i].inc>hi)hi=data[i].inc;if(data[i].exp>hi)hi=data[i].exp;
+        if(data[i].profit>hi)hi=data[i].profit;if(data[i].net>hi)hi=data[i].net;
+        if(data[i].profit<lo)lo=data[i].profit;if(data[i].net<lo)lo=data[i].net;
+        if(data[i].exp<lo)lo=data[i].exp;
+      }
+      if(hi===lo)hi=lo+1;
+      var rawStep=(hi-lo)/4,mag=Math.pow(10,Math.floor(Math.log(rawStep)/Math.LN10)),nn=rawStep/mag;
+      var step=(nn<=1?1:nn<=2?2:nn<=5?5:10)*mag;
+      var gMin=Math.floor(lo/step)*step,gMax=Math.ceil(hi/step)*step;
+      var Y=function(v){return mT+(gMax-v)/(gMax-gMin)*ph};
+      var band=pw/data.length;
+      var X=function(k){return mL+band*(k+0.5)};
+      var svg='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto" role="img" aria-label="年度趋势图：柱为收入与成本，线为利润与净利润">';
+      var t;
+      for(t=gMin;t<=gMax+step/2;t+=step){
+        var yy=Y(t),isZero=Math.abs(t)<step/2;
+        svg+='<line x1="'+mL+'" y1="'+yy.toFixed(1)+'" x2="'+(W-mR)+'" y2="'+yy.toFixed(1)+'" stroke="'+(isZero?'#c2c2c2':'#e7e7e7')+'" stroke-width="'+(isZero?1.5:1)+'"></line>';
+        svg+='<text x="'+(mL-8)+'" y="'+(yy+4).toFixed(1)+'" text-anchor="end" font-size="11" fill="#666666">'+parseFloat(t.toFixed(2))+'</text>';
+      }
+      var y0=Y(0),barW=Math.min(34,band*0.26);
+      for(i=0;i<data.length;i++){
+        var d=data[i],cx=X(i);
+        var pairs=[['收入',d.inc,'#257de0'],['成本',d.exp,'#f47230']];
+        for(var s=0;s<2;s++){
+          var v=pairs[s][1],bx=cx+(s===0?-barW-1:1);
+          var byTop=v>=0?Y(v):y0,bh=Math.abs(Y(v)-y0);
+          svg+='<rect class="prb" data-year="'+d.y+'" data-series="'+pairs[s][0]+'" x="'+bx.toFixed(1)+'" y="'+byTop.toFixed(1)+'" width="'+barW.toFixed(1)+'" height="'+Math.max(bh,0.5).toFixed(1)+'" rx="3" fill="'+pairs[s][2]+'"><title>'+d.y+'年 '+pairs[s][0]+' '+v.toFixed(2)+' 万</title></rect>';
+        }
+      }
+      var ptsP=[],ptsN=[];
+      for(i=0;i<data.length;i++){ptsP.push(X(i).toFixed(1)+','+Y(data[i].profit).toFixed(1));ptsN.push(X(i).toFixed(1)+','+Y(data[i].net).toFixed(1))}
+      svg+='<polyline class="prline-net" points="'+ptsN.join(' ')+'" fill="none" stroke="#f2a600" stroke-width="2" stroke-dasharray="6 3"></polyline>';
+      svg+='<polyline class="prline-profit" points="'+ptsP.join(' ')+'" fill="none" stroke="#00b894" stroke-width="2"></polyline>';
+      for(i=0;i<data.length;i++){
+        var d2=data[i],cx2=X(i);
+        svg+='<circle class="prmk" cx="'+cx2.toFixed(1)+'" cy="'+Y(d2.profit).toFixed(1)+'" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>'+d2.y+'年 利润 '+d2.profit.toFixed(2)+' 万</title></circle>';
+        svg+='<rect class="prmk" x="'+(cx2-4).toFixed(1)+'" y="'+(Y(d2.net)-4).toFixed(1)+'" width="8" height="8" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>'+d2.y+'年 净利润 '+d2.net.toFixed(2)+' 万</title></rect>';
+      }
+      // 线端直接标注（四系列强制；利润/净利润贴近时自动错开 14px 防重叠）
+      var lastX=X(data.length-1)+10;
+      var yp=Y(data[data.length-1].profit),yn=Y(data[data.length-1].net);
+      if(Math.abs(yp-yn)<14)yn=yp+14;
+      svg+='<text x="'+lastX.toFixed(1)+'" y="'+(yp+4).toFixed(1)+'" font-size="11" fill="#191919">利润 '+data[data.length-1].profit.toFixed(1)+'</text>';
+      svg+='<text x="'+lastX.toFixed(1)+'" y="'+(yn+4).toFixed(1)+'" font-size="11" fill="#191919">净利润 '+data[data.length-1].net.toFixed(1)+'</text>';
+      for(i=0;i<data.length;i++){
+        var selY=data[i].y===this._year;
+        svg+='<text class="pryr" x="'+X(i).toFixed(1)+'" y="'+(H-14)+'" text-anchor="middle" font-size="12" fill="'+(selY?'#1e3a5f':'#666666')+'"'+(selY?' font-weight="bold"':'')+'>'+data[i].y+'</text>';
+      }
+      svg+='</svg>';
+      box.innerHTML=leg+svg;
+      this._renderTrendTable(data);
+    },
+    // ⑤随附数据表（图必配表格视图——无障碍要求；与 Excel⑤段同源 _trendData）
+    _renderTrendTable(data){
+      var tb=document.getElementById('pr-trend-table');if(!tb)return;
+      var html='<thead><tr><th>年份</th><th>收入(万)</th><th>成本(万)</th><th>利润(万)</th><th>净利润(万)</th></tr></thead><tbody>',i;
+      for(i=0;i<data.length;i++){var d=data[i];
+        html+='<tr><td>'+d.y+'</td>'+this._amtTd(d.inc)+this._amtTd(d.exp)+this._amtTd(d.profit)+this._amtTd(d.net)+'</tr>';}
+      if(!data.length)html+='<tr><td colspan="5" class="empty-hint">暂无年度数据</td></tr>';
+      tb.innerHTML=html+'</tbody>';
     },
     // 月度聚合：仅 seg∈{自营,咨询} 且 m∈1..12（未分类与未填月份排除，差额由灰字披露）
     _monthAgg(y){
@@ -3869,6 +3971,12 @@ document.getElementById(stage+'-save-status').style.display='none';
       aoa.push(['税费（已计入自营板块）',n2(ca.tax)]);
       aoa.push(['其他支出',n2(ca.other)]);
       aoa.push(['公司净利润',n2(tp-ca.reimburse-ca.other)]);// 固定/链条/税费已在①自营扣除，防双计
+      aoa.push([]);
+      // ⑤ 年度趋势（图形进不了 Excel——SheetJS 免费版无图表能力；导出数据段作所见即所得替代，与页面⑤表同源 _trendData）
+      pushTitle('⑤ 年度趋势',5);
+      aoa.push(['年份','收入(万)','成本(万)','利润(万)','净利润(万)']);
+      var trd=this._trendData();
+      for(i=0;i<trd.length;i++){var td=trd[i];aoa.push([cellVal(String(td.y)),n2(td.inc),n2(td.exp),n2(td.profit),n2(td.net)])}
       var out;
       try{
         var ws=X.utils.aoa_to_sheet(aoa);
