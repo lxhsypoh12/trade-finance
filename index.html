@@ -288,7 +288,7 @@
   </div>
   <div class="home-container">
     <div class="home-cards">
-      <div class="home-card card-stats-finance" onclick="FinanceStats.cardClick()"><div class="icon">💹</div><h2>财务看板</h2><p>自营板块利润 · 成本汇总统计</p></div>
+      <div class="home-card card-stats-finance" onclick="FinanceStats.cardClick()"><div class="icon">💹</div><h2>自营财务看板</h2><p>自营板块利润 · 成本汇总统计</p></div>
       <div class="home-card card-invoice" onclick="showView('invoice')"><div class="icon">🧾</div><h2>自营发票统计</h2><p>上传模版自动入库 / 筛选 / 导出Excel</p></div>
       <div class="home-card card-receive" onclick="showView('receive')"><div class="icon">📥</div><h2>回款汇总</h2><p>完成阶段全项目回款清单 · 按区域/城投汇总</p></div>
       <div class="home-card card-report" onclick="ProfitReportStats.cardClick()"><div class="icon">📊</div><h2>利润分类报告</h2><p>股东季度/年度经营汇总 · 板块×类型×月度</p></div>
@@ -584,7 +584,7 @@
 
 <!-- ====== 视图：财务看板 ====== -->
 <div id="view-stats-finance" style="display:none">
-  <div class="header"><span class="back-link" onclick="showView('home')">← 返回主页</span><div class="header-text"><h1>💹 财务看板</h1><p>Supabase 云端 · 自营板块利润 · 成本汇总统计</p></div></div>
+  <div class="header"><span class="back-link" onclick="showView('home')">← 返回主页</span><div class="header-text"><h1>💹 自营财务看板</h1><p>Supabase 云端 · 自营板块利润 · 成本汇总统计</p></div></div>
   <div class="stats-container">
     <div class="stats-toolbar">
       <div class="toolbar-left">
@@ -594,7 +594,7 @@
         <span class="auto-save-indicator" id="fin-save-status">已同步</span>
       </div>
     </div>
-    <h3 style="margin:18px 0 10px;color:#1e3a5f;font-size:16px">① 利润汇总</h3>
+    <h3 style="margin:18px 0 10px;color:#1e3a5f;font-size:16px">① 自营利润汇总</h3>
     <div class="stats-table-wrapper"><table class="stats-table" id="fin-summary-table"></table></div>
     <h3 style="margin:18px 0 10px;color:#1e3a5f;font-size:16px">② 项目收入明细</h3>
     <div class="stats-table-wrapper"><table class="stats-table" id="fin-rev-table"><tbody id="fin-rev-tbody"></tbody></table></div>
@@ -2224,20 +2224,21 @@ document.getElementById(stage+'-save-status').style.display='none';
     else{cols.push({key:'q1',label:'1季度'},{key:'q2',label:'2季度'},{key:'q3',label:'3季度'},{key:'m10',label:'10月'},{key:'m11',label:'11月'},{key:'m12',label:'12月'});}
     var i,j,ep;
     for(i=0;i<(extra||[]).length;i++){ep=finParsePeriod(extra[i]);if(ep)cols.push({key:'x'+ep.y+'-'+(ep.m<10?'0'+ep.m:ep.m),label:ep.y+'年'+ep.m+'月'})}
-    var income={},cost={},other={},total={};
-    for(i=0;i<cols.length;i++){income[cols[i].key]=0;cost[cols[i].key]=0;other[cols[i].key]=0;total[cols[i].key]=0}
+    var income={},cost={},total={};
+    for(i=0;i<cols.length;i++){income[cols[i].key]=0;cost[cols[i].key]=0;total[cols[i].key]=0}
     var rev=finRevRows(revRows);
     for(i=0;i<rev.length;i++){var v=effProfit(rev[i]);var ks=finBucketKeys(finDonePeriod(rev[i]),Y,extra);for(j=0;j<ks.length;j++)income[ks[j]]+=v}
     for(i=0;i<costRows.length;i++){
       var c=costRows[i];
-      var tgt=(c.cost_type==='other')?other:((c.cost_type==='fixed'||c.cost_type==='chain'||c.cost_type==='reimburse'||c.cost_type==='tax')?cost:null);// tax=税费 2026-12-30 并入成本支出行（漏加则新页签金额被静默丢弃）
+      // 2026-12-30 用户拍板：成本支出仅含 固定成本/链条费/税费（=利润分类报告的"自营经营成本"三类）；报销费/其他支出无法区分自营/咨询板块，只录入统计不汇总（供利润分类报告④公司口径调用）
+      var tgt=((c.cost_type==='fixed'||c.cost_type==='chain'||c.cost_type==='tax')?cost:null);
       if(!tgt)continue;
       var amt=(parseFloat(c.amount)||0)/10000;
       var kc=finBucketKeys(finParsePeriod(c.period),Y,extra);
       for(j=0;j<kc.length;j++)tgt[kc[j]]+=amt;
     }
-    for(i=0;i<cols.length;i++)total[cols[i].key]=income[cols[i].key]-cost[cols[i].key]-other[cols[i].key];
-    return{cols:cols,income:income,cost:cost,other:other,total:total};
+    for(i=0;i<cols.length;i++)total[cols[i].key]=income[cols[i].key]-cost[cols[i].key];
+    return{cols:cols,income:income,cost:cost,total:total};
   }
   var FinanceStats={
     _cache:{done:[],costs:[],subs:[]},
@@ -2350,7 +2351,7 @@ document.getElementById(stage+'-save-status').style.display='none';
         html+='</th>';
       }
       html+='</tr></thead><tbody>';
-      var rows=[['项目收入',agg.income],['成本支出',agg.cost],['其他支出',agg.other],['合计',agg.total]];
+      var rows=[['项目收入',agg.income],['成本支出',agg.cost],['合计',agg.total]];// 三行制（2026-12-30：其他支出行移除，报销/其他只录入不汇总）
       for(i=0;i<rows.length;i++){
         html+='<tr><td>'+rows[i][0]+'</td>';
         for(j=0;j<agg.cols.length;j++){
@@ -2546,7 +2547,7 @@ document.getElementById(stage+'-save-status').style.display='none';
       // ① 利润汇总：与 renderSummary 同源（finAggregate + 当前追加列）
       var head1=[''];
       for(i=0;i<agg.cols.length;i++)head1.push(agg.cols[i].label);
-      var defs=[['项目收入',agg.income],['成本支出',agg.cost],['其他支出',agg.other],['合计',agg.total]],rows1=[];
+      var defs=[['项目收入',agg.income],['成本支出',agg.cost],['合计',agg.total]],rows1=[];
       for(i=0;i<defs.length;i++){
         var row1=[defs[i][0]];
         for(j=0;j<agg.cols.length;j++)row1.push(defs[i][1][agg.cols[j].key]);
@@ -2580,13 +2581,13 @@ document.getElementById(stage+'-save-status').style.display='none';
       var t=new Date(),ds=t.getFullYear()+String(t.getMonth()+1).padStart(2,'0')+String(t.getDate()).padStart(2,'0');
       var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">';
       html+='<head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>财务看板</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head><body>';
-      html+=table('利润汇总',head1,rows1,null)+'<br>'+table('项目收入明细',FIN_REV_HEAD,rows2,foot2)+'<br>'+table('成本明细',['类型','分组','明细','期间','金额(元)','备注'],rows3,null);
+      html+=table('自营利润汇总',head1,rows1,null)+'<br>'+table('项目收入明细',FIN_REV_HEAD,rows2,foot2)+'<br>'+table('成本明细',['类型','分组','明细','期间','金额(元)','备注'],rows3,null);
       html+='</body></html>';
       var blob=new Blob(['﻿'+html],{type:'application/vnd.ms-excel;charset=utf-8'});
       var url=URL.createObjectURL(blob);
       var a=document.createElement('a');
       a.href=url;
-      a.download='财务看板_'+ds+'.xls';
+      a.download='自营财务看板_'+ds+'.xls';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -2595,13 +2596,13 @@ document.getElementById(stage+'-save-status').style.display='none';
     exportPDF(){
       // 照抄 LoanStats.exportPDF 机制：注入 print title、隐藏其他视图与按钮、打印后 500ms 恢复
       var t=new Date(),ds=t.getFullYear()+String(t.getMonth()+1).padStart(2,'0')+String(t.getDate()).padStart(2,'0');
-      document.title='财务看板_'+ds;
+      document.title='自营财务看板_'+ds;
       var el=document.getElementById('view-stats-finance');
       var others=['view-home','view-calc','view-quote','view-stats-bid','view-stats-win','view-stats-done','view-stats-loan','view-stats-subsidiary'];
       var btns=el.querySelectorAll('.btn-action,.loan-action-btn');
       var printTitle=document.createElement('h2');
       printTitle.id='print-title-temp';
-      printTitle.textContent='贸易板块利润情况';
+      printTitle.textContent='自营板块利润情况';
       printTitle.style.cssText='text-align:center;font-size:18px;margin:12px 0 16px;color:#1e3a5f;';
       el.insertBefore(printTitle,el.firstChild);
       for(var i=0;i<btns.length;i++)btns[i].style.display='none';

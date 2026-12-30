@@ -92,7 +92,7 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
   └── 📖 业务模式指南 | 🎯 重点项目进度看板（第三行左对齐；看板卡 2026-11-28 新增）
 
 💹 财务板块（max-width: 1008px，每行3张、第4张起自动换行左对齐；后续财务类模块新增到此标题下）
-  └── 💹 财务看板（有前端密码门，不推送飞书日报）
+  └── 💹 自营财务看板（2026-12-30 由「财务看板」更名；有前端密码门，不推送飞书日报）
   └── 🧾 自营发票统计（上传模版自动入库 / 筛选 / 导出Excel，不推送飞书日报）
   └── 📥 回款汇总（完成阶段全项目回款清单 · 按区域/城投汇总，不推送飞书日报，2026-12-22 新增）
   └── 📊 利润分类报告（股东季报/年报四区块，与财务看板共享密码门，不推送飞书日报，2026-12-30 新增）
@@ -137,10 +137,10 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
 ### `FinanceStats` 对象（财务看板）
 - `FinanceStats.cardClick()` / `pwdOk()` — 卡片密码门（前端密码，会话内免重复询问：sessionStorage `fin_unlocked`）
 - `FinanceStats.render()` — 加载数据（done/finance_costs/subsidiary_companies）并渲染三大区块
-- `FinanceStats.renderSummary()` — ①利润汇总。**finAggregate 口径**：项目收入=Σ勾选自营行利润合计（effProfit，万元）；成本支出=finance_costs 中 fixed/chain/reimburse ÷10000；其他支出=other ÷10000；合计=收入−成本−其他。列布局按所选年分段：≤2026 为「小计|上一年|当年|1-3季度|10-12月」，≥2027（`FIN_MONTHLY_YEAR`）为「小计|上一年|当年|12个月」
+- `FinanceStats.renderSummary()` — ①**自营利润汇总**（2026-12-30 用户拍板更名+口径变更）。**finAggregate 口径**：项目收入=Σ勾选自营行利润合计（effProfit，万元）；**成本支出=finance_costs 中 fixed/chain/tax ÷10000（恰为利润分类报告的「自营经营成本」三类；reimburse/other 无法区分自营/咨询板块，只在成本录入统计、不汇总，供利润分类报告④调用）**；合计=收入−成本；**表仅三行**（项目收入/成本支出/合计，其他支出行已移除，finAggregate 不再返回 other）。列布局按所选年分段：≤2026 为「小计|上一年|当年|1-3季度|10-12月」，≥2027（`FIN_MONTHLY_YEAR`）为「小计|上一年|当年|12个月」。由此新增派生恒等：**看板合计行=利润分类报告①自营利润行**（同年份同列）；Excel 导出段题「自营利润汇总」、文件名 `自营财务看板_YYYYMMDD.xls`、PDF 标题「自营板块利润情况」同步更名
 - `FinanceStats.openAddMonth()` / `addMonthCol()` / `removeMonthCol(key)` — ＋加月份列（localStorage `finance_extra_months` 记忆，仅本浏览器有效）
 - `FinanceStats.renderRevenue()` — ②项目收入明细（只读同步 done 表勾选自营行，21 列含操作列，✏️去修改 跳完成表）；利润合计/收入小计/支出小计 三列数据行与合计行加粗（`.fin-rev-sum{font-weight:700}`，2026-12-22 用户要求，仅页面显示、导出不带样式）
-- `FinanceStats.renderTabs()` / `setTab(t)` / `renderCosts()` — ③成本录入五页签（FIN_TABS：fixed/chain/reimburse/**tax**/other；税费页签 2026-12-30 用户临时需求新增、位于报销费与其他支出之间，groups:null 无分组列、items=税种 datalist 建议可自由输入；fixed 页签内旧「税费」明细项保留兼容历史数据，新税费录 tax 页签）；**finAggregate 口径：成本支出=fixed/chain/reimburse/tax ÷10000（tax 必须列入，漏加则被静默丢弃）**
+- `FinanceStats.renderTabs()` / `setTab(t)` / `renderCosts()` — ③成本录入五页签（FIN_TABS：fixed/chain/reimburse/**tax**/other；税费页签 2026-12-30 用户临时需求新增、位于报销费与其他支出之间，groups:null 无分组列、items=税种 datalist 建议可自由输入；fixed 页签内旧「税费」明细项保留兼容历史数据，新税费录 tax 页签）；**finAggregate 口径（2026-12-30 第二次变更）：成本支出=fixed/chain/tax ÷10000；reimburse/other 两页签只录入不汇总（无法区分板块，供利润分类报告④公司口径调用）**
 - `FinanceStats.addRecord()` / `startEdit(id)` / `saveEdit(id)` / `cancelEdit()` / `deleteRecord(id)` — 成本行内 CRUD（期间选择器仅 全年/月 两档；历史季度记录编辑回显全年、保存转年粒度）
 - `FinanceStats.exportExcel()` / `exportPDF()` — 导出：Excel 单文件三段表（汇总含追加列所见即所得＋收入明细 20 列＋成本明细全页签合并，xlsText 防注入＋BOM）；PDF 打印注入标题「贸易板块利润情况」
 
