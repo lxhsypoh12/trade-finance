@@ -684,6 +684,10 @@
 /* 回款汇总维度切换按钮（照 .fin-year-btn 样式，独立类名防与财务看板耦合） */
 .rcv-dim-btn{font-size:12px;padding:4px 14px;border-radius:6px;border:1px solid #cbd5e0;background:#fff;cursor:pointer;margin-right:6px;color:#4a5568}
 .rcv-dim-btn.active{background:#6b46c1;border-color:#6b46c1;color:#fff;font-weight:700}
+/* 利润分类报告年份按钮（照 .fin-year-btn 样式独立类名，同 rcv-dim-btn 先例）＋全部合计/小计行加粗居中（.stats-table 只给 thead/tbody 定了居中，tfoot 必须显式——回款汇总踩坑） */
+.pr-year-btn{font-size:12px;padding:4px 14px;border-radius:6px;border:1px solid #cbd5e0;background:#fff;cursor:pointer;margin-right:6px;color:#4a5568}
+.pr-year-btn.active{background:#6b46c1;border-color:#6b46c1;color:#fff;font-weight:700}
+#view-profit-report tfoot td{font-weight:700;text-align:center;padding:4px 5px;vertical-align:middle}
 /* 明细标题旁行底色图例（2026-12-22 用户要求）：色块与 loan-row-red/green 实际行色一致 */
 .rcv-legend{font-weight:normal;font-size:11px;color:#718096;margin-left:12px}
 .rcv-legend i{display:inline-block;width:10px;height:10px;border:1px solid #cbd5e0;border-radius:2px;vertical-align:-1px;margin:0 3px 0 6px}
@@ -3624,7 +3628,57 @@ document.getElementById(stage+'-save-status').style.display='none';
         return;
       }
       if(err)err.style.display='none';
-      /* Task2: renderYearBtns+renderSeg; Task3: renderTypes; Task4: renderMonths; Task5: renderCompany */
+      this._renderAll();
+    },
+    // 行归一单源（四区块与 Excel 共用，防口径漂移）：seg 三分类（自营/咨询/未分类）；inc/exp 全键口径（无 profit_detail 回退 actual_revenue/actual_cost）；profit=effProfit；v/y/m=doneTimeVal 拆解（v=0 无年份归属）
+    _rowFacts(r){
+      var d=parseDetail(r),inc=0,exp=0,k;
+      if(d){for(k in(d.income||{}))inc+=parseFloat(d.income[k])||0;for(k in(d.expense||{}))exp+=parseFloat(d.expense[k])||0}
+      else{inc=parseFloat(r.actual_revenue||0)||0;exp=parseFloat(r.actual_cost||0)||0}
+      var v=doneTimeVal(r);
+      return{seg:r.business_segment==='自营'?'自营':(r.business_segment==='咨询'?'咨询':'未分类'),
+        biz:String(r.biz_type==null?'':r.biz_type).trim(),inc:inc,exp:exp,profit:effProfit(r),
+        v:v,y:v?Math.floor(v/10000):0,m:v?Math.floor(v%10000/100):0};
+    },
+    _baseRows(){return this._cache.done.filter(function(r){return r.profit_included!==false})},
+    _yearFacts(y){var out=[],b=this._baseRows(),i;for(i=0;i<b.length;i++){var f=this._rowFacts(b[i]);if(f.v>0&&f.y===y)out.push(f)}return out},
+    _orphanFacts(){var out=[],b=this._baseRows(),i;for(i=0;i<b.length;i++){var f=this._rowFacts(b[i]);if(f.v===0)out.push(f)}return out},
+    _segAgg(y){
+      var fs=this._yearFacts(y),map={'自营':{inc:0,exp:0,profit:0,n:0},'咨询':{inc:0,exp:0,profit:0,n:0},'未分类':{inc:0,exp:0,profit:0,n:0}},i;
+      for(i=0;i<fs.length;i++){var g=map[fs[i].seg];g.inc+=fs[i].inc;g.exp+=fs[i].exp;g.profit+=fs[i].profit;g.n++}
+      var out=[{seg:'自营',inc:map['自营'].inc,exp:map['自营'].exp,profit:map['自营'].profit},{seg:'咨询',inc:map['咨询'].inc,exp:map['咨询'].exp,profit:map['咨询'].profit}];
+      if(map['未分类'].n>0)out.push({seg:'未分类',inc:map['未分类'].inc,exp:map['未分类'].exp,profit:map['未分类'].profit});
+      return out;
+    },
+    _pct(num,den){return den<=0?'-':(num/den*100).toFixed(1)+'%'},
+    // 金额单元格：负数红色（阈值 0.005 同全局口径），①③④全部金额列统一走这里
+    _amtTd(v){return '<td'+(v<-0.005?' style="color:#e53e3e"':'')+'>'+v.toFixed(2)+'</td>'},
+    setYear(y){this._year=y;this._renderAll()},
+    _renderAll(){this.renderYearBtns();this.renderSeg();/* Task3: renderTypes; Task4: renderMonths; Task5: renderCompany */},
+    renderYearBtns(){
+      var ys={},i,p,v,nowY=new Date().getFullYear();
+      ys[this._year]=1;ys[nowY]=1;
+      for(i=0;i<this._cache.costs.length;i++){p=finParsePeriod(this._cache.costs[i].period);if(p)ys[p.y]=1}
+      for(i=0;i<this._cache.done.length;i++){v=doneTimeVal(this._cache.done[i]);if(v)ys[Math.floor(v/10000)]=1}
+      var list=Object.keys(ys).map(Number).sort(function(a,b){return a-b}),html='';
+      for(i=0;i<list.length;i++)html+='<button type="button" class="pr-year-btn'+(list[i]===this._year?' active':'')+'" onclick="ProfitReportStats.setYear('+list[i]+')">'+list[i]+'年</button>';
+      var box=document.getElementById('pr-year-btns');if(box)box.innerHTML=html;
+    },
+    renderSeg(){
+      var tb=document.getElementById('pr-seg-table');if(!tb)return;
+      var aggs=this._segAgg(this._year),i,ti=0,te=0,tp=0;
+      var html='<thead><tr><th>板块</th><th>收入(万)</th><th>成本(万)</th><th>利润(万)</th><th>利润率</th></tr></thead><tbody>';
+      for(i=0;i<aggs.length;i++){var g=aggs[i];ti+=g.inc;te+=g.exp;tp+=g.profit;
+        html+='<tr><td>'+g.seg+'</td>'+this._amtTd(g.inc)+this._amtTd(g.exp)+this._amtTd(g.profit)+'<td>'+this._pct(g.profit,g.inc)+'</td></tr>';}
+      html+='</tbody><tfoot><tr><td>合计</td>'+this._amtTd(ti)+this._amtTd(te)+this._amtTd(tp)+'<td>'+this._pct(tp,ti)+'</td></tr></tfoot>';
+      tb.innerHTML=html;
+      // v=0 孤儿披露（与所选年份无关——孤儿无年份归属，属数据质量提示，直至补填完成时间）
+      var orp=this._orphanFacts(),sum=0;
+      for(i=0;i<orp.length;i++)sum+=orp[i].profit;
+      var note=document.getElementById('pr-orphan-note');
+      if(note)note.textContent=orp.length?('另有未填完成时间 '+orp.length+' 条·利润 '+sum.toFixed(2)+' 万，请到完成表补填'):'';
+      var lbs=document.querySelectorAll('#view-profit-report .pr-year-label');
+      for(i=0;i<lbs.length;i++)lbs[i].textContent=String(this._year);
     }
   };
 
