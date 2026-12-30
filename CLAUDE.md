@@ -185,8 +185,9 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
 - **与财务看板派生恒等（测试跨模块钉死，2026-12-30 口径变更后）**：①自营利润＝看板汇总「项目收入」行「{Y}全年」列−自营经营成本（看板保持项目口径不动；**看板该行历史命名"项目收入"实为 ΣeffProfit 利润口径**，本文档 finAggregate 节早有记载）
 - tfoot 合计/小计全部加粗居中（`#view-profit-report tfoot td` 显式规则——.stats-table 只给 thead/tbody 定了居中）
 - 年份按钮 `.pr-year-btn`（照 fin-year-btn 样式独立类名）：集合=done 年份∪costs 年份∪{当前年,_year}
-- 导出：Excel 真 xlsx（单工作表「利润分类报告」四段表、灰字披露逐字随表、金额数值化、文件名 `利润分类报告_{Y}年_{YYYYMMDD}.xlsx`）；PDF 照页面打印（h2 含所选年、500ms 还原）
-- 不推飞书日报；测试 `/e/tmp/sdd-test/profitreport.test.mjs`（97 项）；设计/计划文档 `docs/superpowers/specs/2026-12-29-利润分类报告-design.md`、`plans/2026-12-30-利润分类报告.md`
+- **⑤年度趋势（2026-12-30 用户需求）**：手绘内联 SVG 单轴组合图（零图表库零CDN，矢量打印清晰、JSDOM 可测）；柱=收入(蓝#257de0)/成本(橙#f47230)、线=利润(青#00b894 实线圆点)/净利润(黄#f2a600 虚线方点)——dataviz 验证调色板 slot1-4、形状+线型双重编码；口径与①合计同源（`_trendData` 复用 _segAgg/_costAgg，net=利润−报销−其他）；年份=**有数据年份**（done∪costs，不强含当前年防空零柱）、所选年份轴标签加粗；线端直接标注（贴近自动错开14px）；柱/点带 `<title>` 悬停；**图必配数据表** `#pr-trend-table`（年份×收入/成本/利润/净利润，无障碍要求）；图例 `.pr-trend-legend`
+- 导出：Excel 真 xlsx（单工作表「利润分类报告」**五段表**——⑤段为年度趋势数据（图形无法进 xlsx，SheetJS 免费版无图表能力，数据段替代）、灰字披露逐字随表、金额数值化、文件名 `利润分类报告_{Y}年_{YYYYMMDD}.xlsx`）；PDF 照页面打印（h2 含所选年、SVG 图矢量随印、500ms 还原）
+- 不推飞书日报；测试 `/e/tmp/sdd-test/profitreport.test.mjs`（129 项）；设计/计划文档 `docs/superpowers/specs/2026-12-29-利润分类报告-design.md`、`plans/2026-12-30-利润分类报告.md`
 
 ## 行着色规则（贷款统计）
 - 🟢 `#c6f6d5`（绿色）：距到期日 > 2 个月
