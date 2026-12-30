@@ -3654,7 +3654,39 @@ document.getElementById(stage+'-save-status').style.display='none';
     // 金额单元格：负数红色（阈值 0.005 同全局口径），①③④全部金额列统一走这里
     _amtTd(v){return '<td'+(v<-0.005?' style="color:#e53e3e"':'')+'>'+v.toFixed(2)+'</td>'},
     setYear(y){this._year=y;this._renderAll()},
-    _renderAll(){this.renderYearBtns();this.renderSeg();/* Task3: renderTypes; Task4: renderMonths; Task5: renderCompany */},
+    _renderAll(){this.renderYearBtns();this.renderSeg();this.renderTypes();/* Task4: renderMonths; Task5: renderCompany */},
+    // 类型聚合（渲染与 Excel 单源）：仅当年该板块行；排序 rank=BIZ_TYPES 内(预设序)→预设外(zh 序)→'(未填)'(biz 空)最后；map 用无原型对象防原型键
+    _typeAgg(y,seg){
+      var fs=this._yearFacts(y),map=Object.create(null),order=[],i;
+      for(i=0;i<fs.length;i++){var f=fs[i];if(f.seg!==seg)continue;
+        var key=f.biz===''?'(未填)':f.biz;
+        if(!map[key]){map[key]={biz:key,inc:0,exp:0,profit:0};order.push(key)}
+        map[key].inc+=f.inc;map[key].exp+=f.exp;map[key].profit+=f.profit;}
+      var arr=order.map(function(k){return map[k]});
+      arr.sort(function(a,b){
+        var ra=a.biz==='(未填)'?2:(BIZ_TYPES.indexOf(a.biz)>=0?0:1);
+        var rb=b.biz==='(未填)'?2:(BIZ_TYPES.indexOf(b.biz)>=0?0:1);
+        if(ra!==rb)return ra-rb;
+        if(ra===0)return BIZ_TYPES.indexOf(a.biz)-BIZ_TYPES.indexOf(b.biz);
+        if(ra===2)return 0;
+        return a.biz.localeCompare(b.biz,'zh');
+      });
+      return arr;
+    },
+    renderTypes(){
+      var segs=[['自营','pr-type-self-table'],['咨询','pr-type-consult-table']],s,i;
+      for(s=0;s<segs.length;s++){
+        var tb=document.getElementById(segs[s][1]);if(!tb)continue;
+        var arr=this._typeAgg(this._year,segs[s][0]),ti=0,te=0,tp=0;
+        for(i=0;i<arr.length;i++){ti+=arr[i].inc;te+=arr[i].exp;tp+=arr[i].profit}
+        var html='<thead><tr><th>业务类型</th><th>收入(万)</th><th>成本(万)</th><th>利润(万)</th><th>占板块利润比</th></tr></thead><tbody>';
+        for(i=0;i<arr.length;i++){var g=arr[i];
+          html+='<tr><td>'+escHtml(g.biz)+'</td>'+this._amtTd(g.inc)+this._amtTd(g.exp)+this._amtTd(g.profit)+'<td>'+this._pct(g.profit,tp)+'</td></tr>';}
+        if(!arr.length)html+='<tr><td colspan="5" class="empty-hint">该板块当年无数据</td></tr>';
+        html+='</tbody><tfoot><tr><td>小计</td>'+this._amtTd(ti)+this._amtTd(te)+this._amtTd(tp)+'<td>'+this._pct(tp,tp)+'</td></tr></tfoot>';
+        tb.innerHTML=html;
+      }
+    },
     renderYearBtns(){
       var ys={},i,p,v,nowY=new Date().getFullYear();
       ys[this._year]=1;ys[nowY]=1;
