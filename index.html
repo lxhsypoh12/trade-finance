@@ -3654,7 +3654,31 @@ document.getElementById(stage+'-save-status').style.display='none';
     // 金额单元格：负数红色（阈值 0.005 同全局口径），①③④全部金额列统一走这里
     _amtTd(v){return '<td'+(v<-0.005?' style="color:#e53e3e"':'')+'>'+v.toFixed(2)+'</td>'},
     setYear(y){this._year=y;this._renderAll()},
-    _renderAll(){this.renderYearBtns();this.renderSeg();this.renderTypes();this.renderMonths();/* Task5: renderCompany */},
+    _renderAll(){this.renderYearBtns();this.renderSeg();this.renderTypes();this.renderMonths();this.renderCompany();},
+    // 成本聚合：finParsePeriod 非 null 且 .y===y 归年（年/季/月粒度一律，同 finAggregate 惯例）；amount 元 ÷10000 转万元；坏期间行排除（与看板年份列口径一致）；未知 cost_type 忽略
+    _costAgg(y){
+      var out={fixed:0,chain:0,reimburse:0,other:0},i;
+      for(i=0;i<this._cache.costs.length;i++){
+        var c=this._cache.costs[i],p=finParsePeriod(c.period);
+        if(!p||p.y!==y)continue;
+        if(out[c.cost_type]!==undefined)out[c.cost_type]+=(parseFloat(c.amount)||0)/10000;
+      }
+      return out;
+    },
+    renderCompany(){
+      var tb=document.getElementById('pr-company-table');if(!tb)return;
+      var aggs=this._segAgg(this._year),tp=0,i;
+      for(i=0;i<aggs.length;i++)tp+=aggs[i].profit;
+      var ca=this._costAgg(this._year);
+      var net=tp-ca.fixed-ca.chain-ca.reimburse-ca.other;
+      tb.innerHTML='<thead><tr><th>项目</th><th>金额(万)</th></tr></thead><tbody>'
+        +'<tr><td>项目利润合计</td>'+this._amtTd(tp)+'</tr>'
+        +'<tr><td>公司固定成本</td>'+this._amtTd(ca.fixed)+'</tr>'
+        +'<tr><td>链条费</td>'+this._amtTd(ca.chain)+'</tr>'
+        +'<tr><td>报销费</td>'+this._amtTd(ca.reimburse)+'</tr>'
+        +'<tr><td>其他支出</td>'+this._amtTd(ca.other)+'</tr>'
+        +'</tbody><tfoot><tr><td>公司净利润</td>'+this._amtTd(net)+'</tr></tfoot>';
+    },
     // 月度聚合：仅 seg∈{自营,咨询} 且 m∈1..12（未分类与未填月份排除，差额由灰字披露）
     _monthAgg(y){
       var fs=this._yearFacts(y),out=[],m,i;
