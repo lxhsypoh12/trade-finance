@@ -91,10 +91,11 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
   └── 💰 贸易子公司贷款类业务统计 | 🏢 贸易子公司统计（仅查看） | ⚠️ 错误总结日志（第二行）
   └── 📖 业务模式指南 | 🎯 重点项目进度看板（第三行左对齐；看板卡 2026-11-28 新增）
 
-💹 财务板块（max-width: 1008px，每行3张；后续财务类模块新增到此标题下）
+💹 财务板块（max-width: 1008px，每行3张、第4张起自动换行左对齐；后续财务类模块新增到此标题下）
   └── 💹 财务看板（有前端密码门，不推送飞书日报）
   └── 🧾 自营发票统计（上传模版自动入库 / 筛选 / 导出Excel，不推送飞书日报）
   └── 📥 回款汇总（完成阶段全项目回款清单 · 按区域/城投汇总，不推送飞书日报，2026-12-22 新增）
+  └── 📊 利润分类报告（股东季报/年报四区块，与财务看板共享密码门，不推送飞书日报，2026-12-30 新增）
 ```
 
 - 卡片容器：`.home-cards`，`justify-content: flex-start`，`max-width: 1008px`
@@ -171,7 +172,20 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
 - 「只看待回款」开关：明细与汇总**同时**过滤（保持明细加总=汇总合计恒等）；选项列表始终按全部行生成（防勾选值悄然失效）
 - 合计行：汇总表 tfoot 合计＋**明细表 tfoot 合计行**（2026-12-22 用户要求：四金额落在各自明细列正下方、文本列留空、随筛选联动、空数据显示全 0；两 tfoot 加粗＋居中 `#rcv-sum-tfoot td,#rcv-detail-tfoot td{font-weight:700;text-align:center;...}`——**踩坑：`.stats-table` 只给 thead/tbody 定了 text-align:center，tfoot 无规则落浏览器默认左对齐，合计数字与上方居中的列错开（2026-12-22 用户实测反馈），凡新表用 tfoot 必须显式补居中**）；四处合计（汇总 tfoot/明细 tfoot/Excel 两段尾行）共用 `_totals()` 单源防口径漂移
 - 导出：Excel=真 xlsx（复用 `InvoiceStats._ensureXLSX`，单工作表「回款汇总」两段表：汇总块（含合计行）＋明细块（**尾行合计**，金额对齐第 8-11 列位、序号列占第 0 位）、!merges 标题合并、金额 cellVal 数值化、随筛选所见即所得、文件名 `回款汇总_YYYYMMDD.xlsx`、加载失败 alert 与看板逐字一致）；PDF=照页面打印（标题注入/隐藏按钮工具条错误条开关label/500ms 还原）
-- 不推飞书日报、无密码门；测试 `/e/tmp/sdd-test/receive.test.mjs`（120 项）；设计/计划文档 `docs/superpowers/specs|plans/2026-12-22-回款汇总*`
+- 不推飞书日报、无密码门；测试 `/e/tmp/sdd-test/receive.test.mjs`（145 项）；设计/计划文档 `docs/superpowers/specs|plans/2026-12-22-回款汇总*`
+
+### `ProfitReportStats` 对象（利润分类报告，2026-12-30 上线）
+- 定位：股东季末/半年末/年末经营汇总分析；数据源 `Promise.all([sbGet('done'), finGetAll()])` 进入每次重拉；失败/非数组 → `#pr-error` 降级＋五表全清（照回款汇总终审惯例防旧数据残留）
+- 密码门：与财务看板**共享** `sessionStorage.fin_unlocked`（一处输密两处通行）；独立弹窗 modal-report-pwd（照 modal-finance-pwd 结构改 id/回调）、校验同 `FINANCE_PWD`、FinanceStats 零改动
+- 行口径：仅 `profit_included!==false`；板块三分类 自营/咨询/**未分类**（segment 空或其他值）；金额全键口径（有 parseDetail Σincome/Σexpense、无则 actual_revenue/actual_cost 回退；与财务看板②收入明细的模板键口径差异为理论边界）；利润=effProfit；负数红 #e53e3e（`_amtTd` 统一、阈值 -0.005）
+- **孤儿规则**：v=doneTimeVal；v=0（空/不可解析）→ 不进任何年份区块、①下灰字披露「另有未填完成时间 N 条·利润 X 万」（与所选年份无关）；m=0（仅年份）→ 进①②④不进③；未分类 → 只进①④；成本行 finParsePeriod null（坏期间）→ ④排除
+- `_rowFacts(r)` 行归一单源 `{seg,biz,inc,exp,profit,v,y,m}`（四区块与 Excel 共用）；聚合 `_segAgg/_typeAgg/_monthAgg/_costAgg`（页面与导出同函数）
+- 四区块：①板块总览（利润率 `_pct` den≤0→'-'）②类型明细（BIZ_TYPES 序→预设外 zh 序→「(未填)」最后；占比分母=板块小计；map 用 Object.create(null) 防原型键）③月度趋势（固定 12 行；灰字差额利润口径量化两类互斥完备：未分类 X 万＋未填月份 Y 万，**恒等式 ③合计+X+Y=①合计**）④公司整体口径（成本按年归属÷10000；净利润=①合计利润−四项成本）
+- **与财务看板恒等（测试跨模块钉死）**：①自营利润＝看板汇总「项目收入」行「{Y}全年」列——**看板该行历史命名"项目收入"实为 ΣeffProfit 利润口径**（本文档 finAggregate 节早有记载），对账锚点必须用利润不能用收入
+- tfoot 合计/小计全部加粗居中（`#view-profit-report tfoot td` 显式规则——.stats-table 只给 thead/tbody 定了居中）
+- 年份按钮 `.pr-year-btn`（照 fin-year-btn 样式独立类名）：集合=done 年份∪costs 年份∪{当前年,_year}
+- 导出：Excel 真 xlsx（单工作表「利润分类报告」四段表、灰字披露逐字随表、金额数值化、文件名 `利润分类报告_{Y}年_{YYYYMMDD}.xlsx`）；PDF 照页面打印（h2 含所选年、500ms 还原）
+- 不推飞书日报；测试 `/e/tmp/sdd-test/profitreport.test.mjs`（97 项）；设计/计划文档 `docs/superpowers/specs/2026-12-29-利润分类报告-design.md`、`plans/2026-12-30-利润分类报告.md`
 
 ## 行着色规则（贷款统计）
 - 🟢 `#c6f6d5`（绿色）：距到期日 > 2 个月
