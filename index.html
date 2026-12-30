@@ -545,6 +545,7 @@
     <div class="pr-note" id="pr-type-note"></div>
     <h3 class="kp-sec-title">③ 月度趋势（<span class="pr-year-label"></span>年）</h3>
     <div class="stats-table-wrapper"><table class="stats-table" id="pr-month-table"></table></div>
+    <div id="pr-month-chart"></div>
     <div class="pr-note" id="pr-month-note"></div>
     <h3 class="kp-sec-title">④ 公司整体口径（<span class="pr-year-label"></span>年）</h3>
     <div class="stats-table-wrapper"><table class="stats-table" id="pr-company-table"></table></div>
@@ -3645,7 +3646,7 @@ document.getElementById(stage+'-save-status').style.display='none';
     },
     // 失败路径清表（照回款汇总终审 Important#1 惯例，防旧数据残留误导股东）
     _clearAll(){
-      var ids=['pr-seg-table','pr-type-self-table','pr-type-consult-table','pr-month-table','pr-company-table','pr-trend-self-chart','pr-trend-self-table','pr-trend-consult-chart','pr-trend-consult-table','pr-trend-co-chart','pr-trend-co-table','pr-year-btns','pr-orphan-note','pr-opex-note','pr-type-note','pr-month-note'];
+      var ids=['pr-seg-table','pr-type-self-table','pr-type-consult-table','pr-month-table','pr-company-table','pr-month-chart','pr-trend-self-chart','pr-trend-self-table','pr-trend-consult-chart','pr-trend-consult-table','pr-trend-co-chart','pr-trend-co-table','pr-year-btns','pr-orphan-note','pr-opex-note','pr-type-note','pr-month-note'];
       for(var i=0;i<ids.length;i++){var e=document.getElementById(ids[i]);if(e)e.innerHTML=''}
     },
     async render(){
@@ -3880,6 +3881,9 @@ document.getElementById(stage+'-save-status').style.display='none';
         html+='<tr><td>'+(i+1)+'月</td>'+this._amtTd(s.inc)+this._amtTd(s.exp)+this._amtTd(s.profit)+this._amtTd(c.inc)+this._amtTd(c.exp)+this._amtTd(c.profit)+this._amtTd(s.profit+c.profit)+'</tr>';}
       html+='</tbody><tfoot><tr><td>合计</td>'+this._amtTd(ts.inc)+this._amtTd(ts.exp)+this._amtTd(ts.profit)+this._amtTd(tc.inc)+this._amtTd(tc.exp)+this._amtTd(tc.profit)+this._amtTd(ts.profit+tc.profit)+'</tr></tfoot>';
       tb.innerHTML=html;
+      // ③随附月度利润折线图（2026-12-30 用户要求）：与表格同源同一次 _monthAgg 结果，防两处分算漂移
+      var mc=document.getElementById('pr-month-chart');
+      if(mc)mc.innerHTML=this._monthLegend()+this._monthSvg(ma);
       // 灰字差额（利润口径量化，两类互斥完备：未分类=按板块排除；未填月份=自营/咨询且 m∉1..12）——恒等式 ③合计利润+X+Y=①合计利润
       var fs=this._yearFacts(this._year),unN=0,unP=0,noN=0,noP=0;
       for(i=0;i<fs.length;i++){var f=fs[i];
@@ -3890,6 +3894,58 @@ document.getElementById(stage+'-save-status').style.display='none';
       if(noN)parts.push('未填月份 '+noN+' 条·利润 '+noP.toFixed(2)+' 万');
       var note=document.getElementById('pr-month-note');
       if(note)note.textContent=parts.length?('未计入本表：'+parts.join('；')):'';
+    },
+    _monthLegend(){
+      return '<div class="pr-trend-legend">'
+        +'<span class="prl-item"><i class="prl-line" style="background:#257de0"></i>自营利润</span>'
+        +'<span class="prl-item"><i class="prl-line" style="background:#f47230"></i>咨询利润</span>'
+        +'<span class="prl-item"><i class="prl-line" style="background:#00b894"></i>合计利润</span>'
+        +'</div>';
+    },
+    // ③月度利润折线图（2026-12-30 用户要求：只标自营/咨询/合计利润三线走势，不带柱）：
+    // 色=验证调色板 slot1-3 固定相邻序；每点悬停 title（精确数字见上方表格，36 点全标会糊）；
+    // 线端直接标注按 y 排序后自动错开≥14px 防重叠；负值掉零线下、零基线加重；手绘 SVG 零依赖
+    _monthSvg(ma){
+      var i,s,W=960,H=300,mL=56,mR=120,mT=16,mB=40;
+      var pw=W-mL-mR,ph=H-mT-mB;
+      var vals=[];
+      for(i=0;i<12;i++)vals.push([ma[i].self.profit,ma[i].consult.profit,ma[i].self.profit+ma[i].consult.profit]);
+      var lo=0,hi=0;
+      for(i=0;i<12;i++)for(s=0;s<3;s++){if(vals[i][s]>hi)hi=vals[i][s];if(vals[i][s]<lo)lo=vals[i][s]}
+      if(hi===lo)hi=lo+1;
+      var rawStep=(hi-lo)/4,mag=Math.pow(10,Math.floor(Math.log(rawStep)/Math.LN10)),nn=rawStep/mag;
+      var step=(nn<=1?1:nn<=2?2:nn<=5?5:10)*mag;
+      var gMin=Math.floor(lo/step)*step,gMax=Math.ceil(hi/step)*step;
+      var Y=function(v){return mT+(gMax-v)/(gMax-gMin)*ph};
+      var X=function(k){return mL+pw/12*(k+0.5)};
+      var svg='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto" role="img" aria-label="月度利润折线图：自营利润、咨询利润、合计利润">';
+      var t;
+      for(t=gMin;t<=gMax+step/2;t+=step){
+        var yy=Y(t),isZero=Math.abs(t)<step/2;
+        svg+='<line x1="'+mL+'" y1="'+yy.toFixed(1)+'" x2="'+(W-mR)+'" y2="'+yy.toFixed(1)+'" stroke="'+(isZero?'#c2c2c2':'#e7e7e7')+'" stroke-width="'+(isZero?1.5:1)+'"></line>';
+        svg+='<text x="'+(mL-8)+'" y="'+(yy+4).toFixed(1)+'" text-anchor="end" font-size="11" fill="#666666">'+parseFloat(t.toFixed(2))+'</text>';
+      }
+      var series=[['自营利润','#257de0',0],['咨询利润','#f47230',1],['合计利润','#00b894',2]];
+      for(s=0;s<3;s++){
+        var pts=[];
+        for(i=0;i<12;i++)pts.push(X(i).toFixed(1)+','+Y(vals[i][series[s][2]]).toFixed(1));
+        svg+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+series[s][1]+'" stroke-width="2"></polyline>';
+        for(i=0;i<12;i++){
+          svg+='<circle class="pmmk" cx="'+X(i).toFixed(1)+'" cy="'+Y(vals[i][series[s][2]]).toFixed(1)+'" r="4" fill="'+series[s][1]+'" stroke="#ffffff" stroke-width="2"><title>'+(i+1)+'月 '+series[s][0]+' '+vals[i][series[s][2]].toFixed(2)+' 万</title></circle>';
+        }
+      }
+      var labs=[];
+      for(s=0;s<3;s++)labs.push({name:series[s][0],v:vals[11][series[s][2]],y:Y(vals[11][series[s][2]])});
+      labs.sort(function(a,b){return a.y-b.y});
+      for(i=1;i<labs.length;i++)if(labs[i].y-labs[i-1].y<14)labs[i].y=labs[i-1].y+14;
+      for(s=0;s<labs.length;s++){
+        svg+='<text class="prml" x="'+(X(11)+12).toFixed(1)+'" y="'+(labs[s].y+4).toFixed(1)+'" font-size="11" fill="#191919">'+labs[s].name+' '+labs[s].v.toFixed(1)+'</text>';
+      }
+      for(i=0;i<12;i++){
+        svg+='<text x="'+X(i).toFixed(1)+'" y="'+(H-12)+'" text-anchor="middle" font-size="11" fill="#666666">'+(i+1)+'月</text>';
+      }
+      svg+='</svg>';
+      return svg;
     },
     // 类型聚合（渲染与 Excel 单源）：仅当年该板块行；排序 rank=BIZ_TYPES 内(预设序)→预设外(zh 序)→'(未填)'(biz 空)最后；map 用无原型对象防原型键
     _typeAgg(y,seg){
