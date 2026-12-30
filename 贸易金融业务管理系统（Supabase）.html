@@ -3820,6 +3820,12 @@ document.getElementById(stage+'-save-status').style.display='none';
         if(dash)svg+='<rect class="prmk" x="'+(cx2-4).toFixed(1)+'" y="'+(cy2-4).toFixed(1)+'" width="8" height="8" fill="'+lineColor+'" stroke="#ffffff" stroke-width="2"><title>'+d2.y+'年 '+lineLabel+' '+d2.val.toFixed(2)+' 万</title></rect>';
         else svg+='<circle class="prmk" cx="'+cx2.toFixed(1)+'" cy="'+cy2.toFixed(1)+'" r="4" fill="'+lineColor+'" stroke="#ffffff" stroke-width="2"><title>'+d2.y+'年 '+lineLabel+' '+d2.val.toFixed(2)+' 万</title></circle>';
       }
+      // 非末年点数值直接标注（2026-12-30 用户要求：'25 等年份利润在图上直接可读；末年值由线端标签承担防重复）；
+      // 白描边（paint-order:stroke）防数字压在柱子上不可读；负值标在点下方、正值标在点上方
+      for(i=0;i<rows.length-1;i++){
+        var pv=rows[i].val,py=Y(pv);
+        svg+='<text class="prpt" x="'+X(i).toFixed(1)+'" y="'+(pv<0?py+16:py-10).toFixed(1)+'" text-anchor="middle" font-size="11" fill="#191919" stroke="#ffffff" stroke-width="3" paint-order="stroke">'+pv.toFixed(1)+'</text>';
+      }
       // 线端直接标注（每图单线，无重叠问题）
       svg+='<text x="'+(X(rows.length-1)+10).toFixed(1)+'" y="'+(Y(rows[rows.length-1].val)+4).toFixed(1)+'" font-size="11" fill="#191919">'+lineLabel+' '+rows[rows.length-1].val.toFixed(1)+'</text>';
       for(i=0;i<rows.length;i++){
