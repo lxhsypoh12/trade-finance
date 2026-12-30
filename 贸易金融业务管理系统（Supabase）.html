@@ -3767,6 +3767,79 @@ document.getElementById(stage+'-save-status').style.display='none';
       if(note)note.textContent=orp.length?('另有未填完成时间 '+orp.length+' 条·利润 '+sum.toFixed(2)+' 万，请到完成表补填'):'';
       var lbs=document.querySelectorAll('#view-profit-report .pr-year-label');
       for(i=0;i<lbs.length;i++)lbs[i].textContent=String(this._year);
+    },
+    // Excel 导出：真 xlsx（复用 InvoiceStats._ensureXLSX）；单工作表四段表，随所选年份所见即所得；
+    // 数据单源 _segAgg/_typeAgg/_monthAgg/_costAgg/_orphanFacts（与页面渲染同函数，防口径漂移）；金额数值化便于求和；灰字披露文案与页面同源逐字一致
+    async exportExcel(){
+      var X;
+      try{X=await InvoiceStats._ensureXLSX()}catch(e){alert('Excel 组件加载失败：请检查网络后重试');return}
+      var t=new Date(),ds=t.getFullYear()+String(t.getMonth()+1).padStart(2,'0')+String(t.getDate()).padStart(2,'0');
+      var cellVal=function(v){if(v==null||v==='')return null;var s=String(v).trim();return/^-?\d+(\.\d+)?$/.test(s)?parseFloat(s):s};// 局部闭包照 ReceiveStats 惯例（非共享函数）
+      var n2=function(v){return cellVal(v.toFixed(2))};
+      var y=this._year,aoa=[],merges=[],i;
+      var pushTitle=function(txt,span){merges.push({s:{r:aoa.length,c:0},e:{r:aoa.length,c:span-1}});aoa.push([txt])};
+      // ① 板块总览
+      pushTitle('① 板块总览（'+y+'年）',5);
+      aoa.push(['板块','收入(万)','成本(万)','利润(万)','利润率']);
+      var aggs=this._segAgg(y),ti=0,te=0,tp=0;
+      for(i=0;i<aggs.length;i++){var g=aggs[i];ti+=g.inc;te+=g.exp;tp+=g.profit;
+        aoa.push([g.seg,n2(g.inc),n2(g.exp),n2(g.profit),this._pct(g.profit,g.inc)]);}
+      aoa.push(['合计',n2(ti),n2(te),n2(tp),this._pct(tp,ti)]);
+      var orp=this._orphanFacts(),osum=0;
+      for(i=0;i<orp.length;i++)osum+=orp[i].profit;
+      if(orp.length)aoa.push(['另有未填完成时间 '+orp.length+' 条·利润 '+osum.toFixed(2)+' 万，请到完成表补填']);
+      aoa.push([]);
+      // ② 业务类型明细（自营/咨询两段）
+      pushTitle('② 业务类型明细（'+y+'年）',5);
+      var segNames=['自营','咨询'],s;
+      for(s=0;s<2;s++){
+        aoa.push(['【'+segNames[s]+'】']);
+        aoa.push(['业务类型','收入(万)','成本(万)','利润(万)','占板块利润比']);
+        var arr=this._typeAgg(y,segNames[s]),sti=0,ste=0,stp=0;
+        for(i=0;i<arr.length;i++){sti+=arr[i].inc;ste+=arr[i].exp;stp+=arr[i].profit}
+        for(i=0;i<arr.length;i++){var tg=arr[i];aoa.push([tg.biz,n2(tg.inc),n2(tg.exp),n2(tg.profit),this._pct(tg.profit,stp)])}
+        aoa.push(['小计',n2(sti),n2(ste),n2(stp),this._pct(stp,stp)]);
+      }
+      aoa.push([]);
+      // ③ 月度趋势
+      pushTitle('③ 月度趋势（'+y+'年）',8);
+      aoa.push(['月份','自营收入(万)','自营成本(万)','自营利润(万)','咨询收入(万)','咨询成本(万)','咨询利润(万)','合计利润(万)']);
+      var ma=this._monthAgg(y),mts={i:0,e:0,p:0},mtc={i:0,e:0,p:0};
+      for(i=0;i<12;i++){var ms=ma[i].self,mc=ma[i].consult;
+        mts.i+=ms.inc;mts.e+=ms.exp;mts.p+=ms.profit;mtc.i+=mc.inc;mtc.e+=mc.exp;mtc.p+=mc.profit;
+        aoa.push([(i+1)+'月',n2(ms.inc),n2(ms.exp),n2(ms.profit),n2(mc.inc),n2(mc.exp),n2(mc.profit),n2(ms.profit+mc.profit)]);}
+      aoa.push(['合计',n2(mts.i),n2(mts.e),n2(mts.p),n2(mtc.i),n2(mtc.e),n2(mtc.p),n2(mts.p+mtc.p)]);
+      var fs=this._yearFacts(y),unN=0,unP=0,noN=0,noP=0;
+      for(i=0;i<fs.length;i++){var f=fs[i];if(f.seg==='未分类'){unN++;unP+=f.profit}else if(!(f.m>=1&&f.m<=12)){noN++;noP+=f.profit}}
+      var mparts=[];
+      if(unN)mparts.push('未分类板块 '+unN+' 条·利润 '+unP.toFixed(2)+' 万');
+      if(noN)mparts.push('未填月份 '+noN+' 条·利润 '+noP.toFixed(2)+' 万');
+      if(mparts.length)aoa.push(['未计入本表：'+mparts.join('；')]);
+      aoa.push([]);
+      // ④ 公司整体口径
+      pushTitle('④ 公司整体口径（'+y+'年）',2);
+      var ca=this._costAgg(y);
+      aoa.push(['项目利润合计',n2(tp)]);
+      aoa.push(['公司固定成本',n2(ca.fixed)]);
+      aoa.push(['链条费',n2(ca.chain)]);
+      aoa.push(['报销费',n2(ca.reimburse)]);
+      aoa.push(['其他支出',n2(ca.other)]);
+      aoa.push(['公司净利润',n2(tp-ca.fixed-ca.chain-ca.reimburse-ca.other)]);
+      var out;
+      try{
+        var ws=X.utils.aoa_to_sheet(aoa);
+        ws['!merges']=merges;
+        ws['!cols']=[{wch:16},{wch:12},{wch:12},{wch:12},{wch:12},{wch:12},{wch:12},{wch:12}];
+        var wb=X.utils.book_new();
+        X.utils.book_append_sheet(wb,ws,'利润分类报告');
+        out=X.write(wb,{bookType:'xlsx',type:'array'});
+      }catch(e){alert('导出失败：'+(e&&e.message?e.message:e));return}
+      var blob=new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+      var url=URL.createObjectURL(blob);
+      var a=document.createElement('a');
+      a.href=url;a.download='利润分类报告_'+y+'年_'+ds+'.xlsx';
+      document.body.appendChild(a);a.click();document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     }
   };
 
