@@ -536,11 +536,13 @@
     <h3 class="kp-sec-title">① 板块总览（<span class="pr-year-label"></span>年）</h3>
     <div class="stats-table-wrapper"><table class="stats-table" id="pr-seg-table"></table></div>
     <div class="pr-note" id="pr-orphan-note"></div>
+    <div class="pr-note" id="pr-opex-note"></div>
     <h3 class="kp-sec-title">② 业务类型明细（<span class="pr-year-label"></span>年）</h3>
     <div class="profit-group-title">【自营】</div>
     <div class="stats-table-wrapper"><table class="stats-table" id="pr-type-self-table"></table></div>
     <div class="profit-group-title">【咨询】</div>
     <div class="stats-table-wrapper"><table class="stats-table" id="pr-type-consult-table"></table></div>
+    <div class="pr-note" id="pr-type-note"></div>
     <h3 class="kp-sec-title">③ 月度趋势（<span class="pr-year-label"></span>年）</h3>
     <div class="stats-table-wrapper"><table class="stats-table" id="pr-month-table"></table></div>
     <div class="pr-note" id="pr-month-note"></div>
@@ -3616,7 +3618,7 @@ document.getElementById(stage+'-save-status').style.display='none';
     },
     // 失败路径清表（照回款汇总终审 Important#1 惯例，防旧数据残留误导股东）
     _clearAll(){
-      var ids=['pr-seg-table','pr-type-self-table','pr-type-consult-table','pr-month-table','pr-company-table','pr-year-btns','pr-orphan-note','pr-month-note'];
+      var ids=['pr-seg-table','pr-type-self-table','pr-type-consult-table','pr-month-table','pr-company-table','pr-year-btns','pr-orphan-note','pr-opex-note','pr-type-note','pr-month-note'];
       for(var i=0;i<ids.length;i++){var e=document.getElementById(ids[i]);if(e)e.innerHTML=''}
     },
     async render(){
@@ -3643,11 +3645,37 @@ document.getElementById(stage+'-save-status').style.display='none';
     _baseRows(){return this._cache.done.filter(function(r){return r.profit_included!==false})},
     _yearFacts(y){var out=[],b=this._baseRows(),i;for(i=0;i<b.length;i++){var f=this._rowFacts(b[i]);if(f.v>0&&f.y===y)out.push(f)}return out},
     _orphanFacts(){var out=[],b=this._baseRows(),i;for(i=0;i<b.length;i++){var f=this._rowFacts(b[i]);if(f.v===0)out.push(f)}return out},
+    // 自营经营成本（2026-12-30 用户拍板）：固定成本+链条费+税费三类合计计入自营板块成本（①③④联动）；
+    // 月度均摊：年粒度÷12、季粒度÷3 到所覆盖各月、月粒度记当月（万元）；坏期间行排除（同 _costAgg）
+    _opexFor(y){
+      var byMonth=[],m,i;
+      for(m=0;m<12;m++)byMonth.push(0);
+      var total=0;
+      for(i=0;i<this._cache.costs.length;i++){
+        var c=this._cache.costs[i];
+        if(c.cost_type!=='fixed'&&c.cost_type!=='chain'&&c.cost_type!=='tax')continue;
+        var p=finParsePeriod(c.period);
+        if(!p||p.y!==y)continue;
+        var amt=(parseFloat(c.amount)||0)/10000;
+        total+=amt;
+        if(p.gran==='month'&&p.m>=1&&p.m<=12){byMonth[p.m-1]+=amt}
+        else if(p.gran==='quarter'){var pq=amt/3;for(m=(p.q-1)*3;m<p.q*3;m++)byMonth[m]+=pq}
+        else{var pa=amt/12;for(m=0;m<12;m++)byMonth[m]+=pa}
+      }
+      return{total:total,byMonth:byMonth};
+    },
+    _opexNoteText(y){
+      var op=this._opexFor(y);
+      return op.total>0.005?('自营成本已含自营经营成本 '+op.total.toFixed(2)+' 万（公司固定成本＋链条费＋税费；年粒度÷12、季粒度÷3 均摊到月）'):'';
+    },
     _segAgg(y){
       var fs=this._yearFacts(y),map={'自营':{inc:0,exp:0,profit:0,n:0},'咨询':{inc:0,exp:0,profit:0,n:0},'未分类':{inc:0,exp:0,profit:0,n:0}},i;
       for(i=0;i<fs.length;i++){var g=map[fs[i].seg];g.inc+=fs[i].inc;g.exp+=fs[i].exp;g.profit+=fs[i].profit;g.n++}
       var out=[{seg:'自营',inc:map['自营'].inc,exp:map['自营'].exp,profit:map['自营'].profit},{seg:'咨询',inc:map['咨询'].inc,exp:map['咨询'].exp,profit:map['咨询'].profit}];
       if(map['未分类'].n>0)out.push({seg:'未分类',inc:map['未分类'].inc,exp:map['未分类'].exp,profit:map['未分类'].profit});
+      // 自营经营成本计入自营板块（用户 2026-12-30 拍板；咨询/未分类不分摊）
+      var op=this._opexFor(y);
+      out[0].exp+=op.total;out[0].profit-=op.total;
       return out;
     },
     _pct(num,den){return den<=0?'-':(num/den*100).toFixed(1)+'%'},
@@ -3670,13 +3698,14 @@ document.getElementById(stage+'-save-status').style.display='none';
       var aggs=this._segAgg(this._year),tp=0,i;
       for(i=0;i<aggs.length;i++)tp+=aggs[i].profit;
       var ca=this._costAgg(this._year);
-      var net=tp-ca.fixed-ca.chain-ca.reimburse-ca.tax-ca.other;
+      // 净利润=①合计利润−报销−其他（固定/链条/税费已经 _segAgg 计入①自营，再扣即双计——2026-12-30 口径变更）；tp 即 _segAgg 合计（已扣自营经营成本）
+      var net=tp-ca.reimburse-ca.other;
       tb.innerHTML='<thead><tr><th>项目</th><th>金额(万)</th></tr></thead><tbody>'
-        +'<tr><td>项目利润合计</td>'+this._amtTd(tp)+'</tr>'
-        +'<tr><td>公司固定成本</td>'+this._amtTd(ca.fixed)+'</tr>'
-        +'<tr><td>链条费</td>'+this._amtTd(ca.chain)+'</tr>'
+        +'<tr><td>利润合计（已扣自营经营成本）</td>'+this._amtTd(tp)+'</tr>'
+        +'<tr><td>公司固定成本（已计入自营板块）</td>'+this._amtTd(ca.fixed)+'</tr>'
+        +'<tr><td>链条费（已计入自营板块）</td>'+this._amtTd(ca.chain)+'</tr>'
         +'<tr><td>报销费</td>'+this._amtTd(ca.reimburse)+'</tr>'
-        +'<tr><td>税费</td>'+this._amtTd(ca.tax)+'</tr>'
+        +'<tr><td>税费（已计入自营板块）</td>'+this._amtTd(ca.tax)+'</tr>'
         +'<tr><td>其他支出</td>'+this._amtTd(ca.other)+'</tr>'
         +'</tbody><tfoot><tr><td>公司净利润</td>'+this._amtTd(net)+'</tr></tfoot>';
     },
@@ -3689,6 +3718,9 @@ document.getElementById(stage+'-save-status').style.display='none';
         var slot=f.seg==='自营'?out[f.m-1].self:(f.seg==='咨询'?out[f.m-1].consult:null);
         if(!slot)continue;
         slot.inc+=f.inc;slot.exp+=f.exp;slot.profit+=f.profit;}
+      // 自营经营成本按月均摊计入自营列（与 _segAgg 年度口径恒等：ΣbyMonth 与 total 仅浮点尾差，合计行以逐月累加为准）
+      var op=this._opexFor(y);
+      for(m=0;m<12;m++){out[m].self.exp+=op.byMonth[m];out[m].self.profit-=op.byMonth[m]}
       return out;
     },
     renderMonths(){
@@ -3743,6 +3775,9 @@ document.getElementById(stage+'-save-status').style.display='none';
         html+='</tbody><tfoot><tr><td>小计</td>'+this._amtTd(ti)+this._amtTd(te)+this._amtTd(tp)+'<td>'+this._pct(tp,tp)+'</td></tr></tfoot>';
         tb.innerHTML=html;
       }
+      // ②口径说明（用户 2026-12-30 拍板：类型明细保持项目直接成本口径，不摊自营经营成本）
+      var opx=this._opexFor(this._year),tn=document.getElementById('pr-type-note');
+      if(tn)tn.textContent='注：类型明细为项目直接成本口径'+(opx.total>0.005?('，不含自营经营成本 '+opx.total.toFixed(2)+' 万（已计入区块①自营）'):'');
     },
     renderYearBtns(){
       var ys={},i,p,v,nowY=new Date().getFullYear();
@@ -3766,6 +3801,8 @@ document.getElementById(stage+'-save-status').style.display='none';
       for(i=0;i<orp.length;i++)sum+=orp[i].profit;
       var note=document.getElementById('pr-orphan-note');
       if(note)note.textContent=orp.length?('另有未填完成时间 '+orp.length+' 条·利润 '+sum.toFixed(2)+' 万，请到完成表补填'):'';
+      var on=document.getElementById('pr-opex-note');
+      if(on)on.textContent=this._opexNoteText(this._year);
       var lbs=document.querySelectorAll('#view-profit-report .pr-year-label');
       for(i=0;i<lbs.length;i++)lbs[i].textContent=String(this._year);
     },
@@ -3789,6 +3826,8 @@ document.getElementById(stage+'-save-status').style.display='none';
       var orp=this._orphanFacts(),osum=0;
       for(i=0;i<orp.length;i++)osum+=orp[i].profit;
       if(orp.length)aoa.push(['另有未填完成时间 '+orp.length+' 条·利润 '+osum.toFixed(2)+' 万，请到完成表补填']);
+      var opxT=this._opexNoteText(y);
+      if(opxT)aoa.push([opxT]);
       aoa.push([]);
       // ② 业务类型明细（自营/咨询两段）
       pushTitle('② 业务类型明细（'+y+'年）',5);
@@ -3801,6 +3840,8 @@ document.getElementById(stage+'-save-status').style.display='none';
         for(i=0;i<arr.length;i++){var tg=arr[i];aoa.push([tg.biz,n2(tg.inc),n2(tg.exp),n2(tg.profit),this._pct(tg.profit,stp)])}
         aoa.push(['小计',n2(sti),n2(ste),n2(stp),this._pct(stp,stp)]);
       }
+      var opx2=this._opexFor(y);
+      aoa.push(['注：类型明细为项目直接成本口径'+(opx2.total>0.005?('，不含自营经营成本 '+opx2.total.toFixed(2)+' 万（已计入区块①自营）'):'')]);
       aoa.push([]);
       // ③ 月度趋势
       pushTitle('③ 月度趋势（'+y+'年）',8);
@@ -3820,13 +3861,13 @@ document.getElementById(stage+'-save-status').style.display='none';
       // ④ 公司整体口径
       pushTitle('④ 公司整体口径（'+y+'年）',2);
       var ca=this._costAgg(y);
-      aoa.push(['项目利润合计',n2(tp)]);
-      aoa.push(['公司固定成本',n2(ca.fixed)]);
-      aoa.push(['链条费',n2(ca.chain)]);
+      aoa.push(['利润合计（已扣自营经营成本）',n2(tp)]);
+      aoa.push(['公司固定成本（已计入自营板块）',n2(ca.fixed)]);
+      aoa.push(['链条费（已计入自营板块）',n2(ca.chain)]);
       aoa.push(['报销费',n2(ca.reimburse)]);
-      aoa.push(['税费',n2(ca.tax)]);
+      aoa.push(['税费（已计入自营板块）',n2(ca.tax)]);
       aoa.push(['其他支出',n2(ca.other)]);
-      aoa.push(['公司净利润',n2(tp-ca.fixed-ca.chain-ca.reimburse-ca.tax-ca.other)]);
+      aoa.push(['公司净利润',n2(tp-ca.reimburse-ca.other)]);// 固定/链条/税费已在①自营扣除，防双计
       var out;
       try{
         var ws=X.utils.aoa_to_sheet(aoa);
