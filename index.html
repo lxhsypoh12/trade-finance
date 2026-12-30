@@ -3840,6 +3840,29 @@ document.getElementById(stage+'-save-status').style.display='none';
       a.href=url;a.download='利润分类报告_'+y+'年_'+ds+'.xlsx';
       document.body.appendChild(a);a.click();document.body.removeChild(a);
       URL.revokeObjectURL(url);
+    },
+    // PDF 导出：照页面打印（同 ReceiveStats.exportPDF 机制）；打印期隐藏按钮/年份排/错误条（.stats-actions/.stats-toolbar/.header 另有全局 @media print 双保险），500ms 后全部还原
+    exportPDF(){
+      var t=new Date(),ds=t.getFullYear()+String(t.getMonth()+1).padStart(2,'0')+String(t.getDate()).padStart(2,'0');
+      document.title='利润分类报告_'+this._year+'年_'+ds;
+      var el=document.getElementById('view-profit-report');
+      var printTitle=document.createElement('h2');
+      printTitle.id='print-pr-title-temp';
+      printTitle.textContent='利润分类报告（'+this._year+'年）';
+      printTitle.style.cssText='text-align:center;font-size:18px;margin:12px 0 16px;color:#1e3a5f;';
+      el.insertBefore(printTitle,el.firstChild);
+      var btns=el.querySelectorAll('.btn-action,.btn-excel'),hidden=[],i;
+      for(i=0;i<btns.length;i++){hidden.push([btns[i],btns[i].style.display]);btns[i].style.display='none'}
+      var tb=el.querySelector('.stats-toolbar');
+      if(tb){hidden.push([tb,tb.style.display]);tb.style.display='none'}
+      var er=document.getElementById('pr-error');
+      if(er&&er.style.display!=='none'){hidden.push([er,er.style.display]);er.style.display='none'}
+      window.print();
+      setTimeout(function(){
+        for(var k=0;k<hidden.length;k++)hidden[k][0].style.display=hidden[k][1];
+        var pt=document.getElementById('print-pr-title-temp');if(pt)pt.parentNode.removeChild(pt);
+        document.title='贸易金融业务管理系统（Supabase）';
+      },500);
     }
   };
 
