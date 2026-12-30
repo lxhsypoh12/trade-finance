@@ -96,6 +96,8 @@
   .kp-sec-title { margin: 20px 0 8px; font-size: 15px; color: #1e3a5f; }
   #kp-error { background: #fff5f5; color: #c53030; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; }
   #rcv-error { background: #fff5f5; color: #c53030; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; }
+  #pr-error { background: #fff5f5; color: #c53030; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; }
+  .pr-note { font-size: 12px; color: #a0aec0; margin: 4px 2px 10px; }
   .kp-filter { position: relative; display: inline-block; margin-right: 8px; }
   .kp-filter > button { font-size: 12px; padding: 4px 10px; border: 1px solid #cbd5e0; border-radius: 4px; background: #fff; cursor: pointer; text-align: left; }
   .kp-fbtn-txt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -108,6 +110,7 @@
   .kp-panel label { display: block; font-size: 12px; padding: 2px 0; cursor: pointer; white-space: nowrap; }
   .home-card.card-invoice { border-top-color: #b7791f; }
   .home-card.card-receive { border-top-color: #2c7a7b; }
+  .home-card.card-report { border-top-color: #0987a0; }
   .home-card .icon { font-size: 48px; margin-bottom: 16px; }
   .home-card h2 { font-size: 18px; color: #2d3748; margin-bottom: 8px; }
   .home-card p  { font-size: 13px; color: #718096; line-height: 1.6; }
@@ -288,6 +291,7 @@
       <div class="home-card card-stats-finance" onclick="FinanceStats.cardClick()"><div class="icon">💹</div><h2>财务看板</h2><p>自营板块利润 · 成本汇总统计</p></div>
       <div class="home-card card-invoice" onclick="showView('invoice')"><div class="icon">🧾</div><h2>自营发票统计</h2><p>上传模版自动入库 / 筛选 / 导出Excel</p></div>
       <div class="home-card card-receive" onclick="showView('receive')"><div class="icon">📥</div><h2>回款汇总</h2><p>完成阶段全项目回款清单 · 按区域/城投汇总</p></div>
+      <div class="home-card card-report" onclick="ProfitReportStats.cardClick()"><div class="icon">📊</div><h2>利润分类报告</h2><p>股东季度/年度经营汇总 · 板块×类型×月度</p></div>
     </div>
   </div>
 </div>
@@ -520,6 +524,28 @@
     <div class="stats-table-wrapper"><table class="stats-table" id="rcv-sum-table"><thead id="rcv-sum-thead"></thead><tbody id="rcv-sum-tbody"></tbody><tfoot id="rcv-sum-tfoot"></tfoot></table></div>
     <h3 class="kp-sec-title">📋 项目回款明细（<span id="rcv-count">0</span> 条）<span class="rcv-legend">行底色：<i style="background:#fed7d7"></i>待回款&gt;0（需催收） <i style="background:#c6f6d5"></i>已收齐 <i style="background:#fff"></i>无收入</span></h3>
     <div class="stats-table-wrapper"><table class="stats-table" id="rcv-detail-table"><thead><tr><th>项目名称</th><th>区域</th><th>城投公司</th><th>业务规模(万元)</th><th>业务类型</th><th>完成时间</th><th>负责人</th><th>实际利润(万元)</th><th>收入合计(万元)</th><th>已回款金额(万元)</th><th>待回款金额(万元)</th><th style="width:90px">操作</th></tr></thead><tbody id="rcv-detail-tbody"></tbody><tfoot id="rcv-detail-tfoot"></tfoot></table></div>
+  </div>
+</div>
+<!-- ====== 视图：利润分类报告 ====== -->
+<div id="view-profit-report" style="display:none">
+  <div class="header"><span class="back-link" onclick="showView('home')">← 返回主页</span><div class="header-text"><h1>📊 利润分类报告</h1><p>股东季度/年度经营汇总 · 自营/咨询两大板块 · 板块×类型×月度×公司口径</p></div></div>
+  <div class="stats-container">
+    <div class="stats-actions"><button class="btn-action btn-primary" onclick="ProfitReportStats.exportPDF()">📥 导出PDF</button><button class="btn-excel" onclick="ProfitReportStats.exportExcel()">📊 导出Excel</button></div>
+    <div class="stats-toolbar"><span style="font-size:13px;color:#4a5568;margin-right:4px">报告年份：</span><span id="pr-year-btns"></span></div>
+    <div id="pr-error" style="display:none"></div>
+    <h3 class="kp-sec-title">① 板块总览（<span class="pr-year-label"></span>年）</h3>
+    <div class="stats-table-wrapper"><table class="stats-table" id="pr-seg-table"></table></div>
+    <div class="pr-note" id="pr-orphan-note"></div>
+    <h3 class="kp-sec-title">② 业务类型明细（<span class="pr-year-label"></span>年）</h3>
+    <div class="profit-group-title">【自营】</div>
+    <div class="stats-table-wrapper"><table class="stats-table" id="pr-type-self-table"></table></div>
+    <div class="profit-group-title">【咨询】</div>
+    <div class="stats-table-wrapper"><table class="stats-table" id="pr-type-consult-table"></table></div>
+    <h3 class="kp-sec-title">③ 月度趋势（<span class="pr-year-label"></span>年）</h3>
+    <div class="stats-table-wrapper"><table class="stats-table" id="pr-month-table"></table></div>
+    <div class="pr-note" id="pr-month-note"></div>
+    <h3 class="kp-sec-title">④ 公司整体口径（<span class="pr-year-label"></span>年）</h3>
+    <div class="stats-table-wrapper"><table class="stats-table" id="pr-company-table"></table></div>
   </div>
 </div>
 <div id="view-stats-loan" style="display:none">
@@ -794,6 +820,23 @@
     </div>
   </div>
 </div>
+<!-- 利润分类报告密码弹窗（照 modal-finance-pwd 结构；密码同 FINANCE_PWD、解锁态共享 fin_unlocked——一处解锁两处通行，FinanceStats 零改动） -->
+<div class="modal-overlay" id="modal-report-pwd">
+  <div class="modal-box" style="width:380px">
+    <div class="modal-header">
+      <h3>🔒 利润分类报告密码</h3>
+      <button class="modal-close" onclick="ProfitReportStats.pwdCancel()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="profit-row"><label>请输入访问密码</label><input type="password" id="report-pwd-input" style="width:200px;text-align:left" onkeydown="if(event.key==='Enter')ProfitReportStats.pwdOk()"></div>
+      <div id="report-pwd-err" style="color:#e53e3e;font-size:13px;min-height:18px;margin:4px 0"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <button class="btn-action btn-primary" onclick="ProfitReportStats.pwdOk()">确定</button>
+        <button class="btn-action" style="background:#a0aec0" onclick="ProfitReportStats.pwdCancel()">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="modal-addmonth">
   <div class="modal-box" style="width:380px">
     <div class="modal-header">
@@ -829,7 +872,7 @@
   function fmtPct(v){return v.toFixed(3)+'%';}
 
   window.showView=function(view){
-    const els={home:document.getElementById('view-home'),calc:document.getElementById('view-calc'),quote:document.getElementById('view-quote'),bid:document.getElementById('view-stats-bid'),win:document.getElementById('view-stats-win'),done:document.getElementById('view-stats-done'),loan:document.getElementById('view-stats-loan'),subsidiary:document.getElementById('view-stats-subsidiary'),finance:document.getElementById('view-stats-finance'),errorlog:document.getElementById('view-errorlog'),guide:document.getElementById('view-guide'),guideDetail:document.getElementById('view-guide-detail'),invoice:document.getElementById('view-invoice'),keyproj:document.getElementById('view-stats-keyproj'),receive:document.getElementById('view-receive')};
+    const els={home:document.getElementById('view-home'),calc:document.getElementById('view-calc'),quote:document.getElementById('view-quote'),bid:document.getElementById('view-stats-bid'),win:document.getElementById('view-stats-win'),done:document.getElementById('view-stats-done'),loan:document.getElementById('view-stats-loan'),subsidiary:document.getElementById('view-stats-subsidiary'),finance:document.getElementById('view-stats-finance'),errorlog:document.getElementById('view-errorlog'),guide:document.getElementById('view-guide'),guideDetail:document.getElementById('view-guide-detail'),invoice:document.getElementById('view-invoice'),keyproj:document.getElementById('view-stats-keyproj'),receive:document.getElementById('view-receive'),preport:document.getElementById('view-profit-report')};
     Object.values(els).forEach(function(e){if(e)e.style.display='none';});
     if(view==='home'){saveInputs(currentCalcType);els.home.style.display='block';}
     else if(view==='bill'||view==='lc'){saveInputs(currentCalcType);currentCalcType=view;applyLabels(view);restoreInputs(view);els.calc.style.display='block';recalc();}
@@ -846,6 +889,7 @@
     else if(view==='invoice'){if(els.invoice){els.invoice.style.display='block';InvoiceStats.render();}}
     else if(view==='stats-keyproj'){if(els.keyproj){els.keyproj.style.display='block';KeyProjStats.render();}}
     else if(view==='receive'){if(els.receive){els.receive.style.display='block';ReceiveStats.render();}}
+    else if(view==='profit-report'){if(els.preport){els.preport.style.display='block';ProfitReportStats.render();}}
   };
 
   function saveInputs(type){var s={};allInputs.forEach(function(el){s[el.id]=el.value;});inputState[type]=s;}
@@ -3541,6 +3585,49 @@ document.getElementById(stage+'-save-status').style.display='none';
     }
   };
 
+  // ===== 利润分类报告（2026-12-30 上线）：股东季末/半年末/年末汇总分析，四区块（板块总览/类型明细/月度趋势/公司整体口径）；
+  // 密码门与财务看板共享 fin_unlocked（FinanceStats 零改动）；行口径/孤儿规则/恒等式见 docs/superpowers/specs/2026-12-29-利润分类报告-design.md =====
+  var ProfitReportStats={_year:new Date().getFullYear(),_cache:{done:[],costs:[]},_loadError:false,
+    cardClick(){
+      if(sessionStorage.getItem('fin_unlocked')==='1'){showView('profit-report');return}
+      var i=document.getElementById('report-pwd-input');if(i)i.value='';
+      var e=document.getElementById('report-pwd-err');if(e)e.textContent='';
+      var m=document.getElementById('modal-report-pwd');if(m)m.className='modal-overlay active';
+    },
+    pwdOk(){
+      var i=document.getElementById('report-pwd-input');
+      if(i&&i.value===FINANCE_PWD){
+        sessionStorage.setItem('fin_unlocked','1');
+        var m=document.getElementById('modal-report-pwd');if(m)m.className='modal-overlay';
+        showView('profit-report');
+      }else{var e=document.getElementById('report-pwd-err');if(e)e.textContent='密码错误'}
+    },
+    pwdCancel(){var m=document.getElementById('modal-report-pwd');if(m)m.className='modal-overlay'},
+    async load(){
+      try{
+        var res=await Promise.all([sbGet('done'),finGetAll()]);
+        if(Array.isArray(res[0])&&Array.isArray(res[1])){this._cache.done=res[0];this._cache.costs=res[1];this._loadError=false}
+        else{this._cache.done=[];this._cache.costs=[];this._loadError=true}
+      }catch(e){this._cache.done=[];this._cache.costs=[];this._loadError=true}
+    },
+    // 失败路径清表（照回款汇总终审 Important#1 惯例，防旧数据残留误导股东）
+    _clearAll(){
+      var ids=['pr-seg-table','pr-type-self-table','pr-type-consult-table','pr-month-table','pr-company-table','pr-year-btns','pr-orphan-note','pr-month-note'];
+      for(var i=0;i<ids.length;i++){var e=document.getElementById(ids[i]);if(e)e.innerHTML=''}
+    },
+    async render(){
+      await this.load();
+      var err=document.getElementById('pr-error');
+      if(this._loadError){
+        if(err){err.textContent='加载数据失败：请检查网络后重试';err.style.display='block'}
+        this._clearAll();
+        return;
+      }
+      if(err)err.style.display='none';
+      /* Task2: renderYearBtns+renderSeg; Task3: renderTypes; Task4: renderMonths; Task5: renderCompany */
+    }
+  };
+
   window.Stats = Stats;
   window.LoanStats = LoanStats;
   window.SubsidiaryStats = SubsidiaryStats;
@@ -3553,6 +3640,7 @@ document.getElementById(stage+'-save-status').style.display='none';
   window.pendingReceive = pendingReceive;
   window.KeyProjStats = KeyProjStats;
   window.ReceiveStats = ReceiveStats;
+  window.ProfitReportStats = ProfitReportStats;
   if(qElType)qElType.addEventListener('change',recalcQuote);
   // 完成阶段负责人筛选面板：点面板/按钮以外区域自动关闭（contains 豁免内部点击；isConnected 守卫——点选项 checkbox 时 change 同步重建面板、旧节点脱链，document 阶段的 e.target 已不在 DOM，无守卫会误关，2026-12-14）
   document.addEventListener('click',function(e){var w=document.getElementById('done-person-filter'),p=document.getElementById('done-person-panel');if(p&&p.style.display!=='none'&&w&&e.target&&e.target.isConnected&&!w.contains(e.target))p.style.display='none'});
