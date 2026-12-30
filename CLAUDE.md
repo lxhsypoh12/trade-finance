@@ -44,7 +44,7 @@
 - **trade_stats 表**：三阶段统计共用，`stage` 字段区分（`bid`/`win`/`done`）；done 行含 `profit_included` 布尔列（默认 true）——「计入利润」勾选，取消勾选的行不计入网页三汇总与飞书日报总利润；2026-11-28 起含重点项目看板 4 列：`key_project`（布尔默认 false，「纳入重点项目看板」勾选）、`progress`（项目进展）、`obstacle`（障碍）、`progress_updated_at`（进展最后更新时间）
 - **loan_businesses 表**：贷款业务独立表（独立统计、独立通知）
 - **subsidiary_companies 表**：贸易子公司信息汇总表（独立统计，仅查看，不推送飞书日报）；2026-12-01 起含 real_address/invoice_info/bank_accounts 三列（详见建表参考），前6月两发票列前端已弃用
-- **finance_costs 表**：财务看板成本录入表（`cost_type`：fixed=公司固定成本 / chain=链条费 / reimburse=报销费 / other=其他支出；金额单位**元**）
+- **finance_costs 表**：财务看板成本录入表（`cost_type`：fixed=公司固定成本 / chain=链条费 / reimburse=报销费 / **tax=税费（2026-12-30 新增）** / other=其他支出；金额单位**元**）
 
 ### REST API 封装（HTML 中）
 ```js
@@ -140,7 +140,7 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
 - `FinanceStats.renderSummary()` — ①利润汇总。**finAggregate 口径**：项目收入=Σ勾选自营行利润合计（effProfit，万元）；成本支出=finance_costs 中 fixed/chain/reimburse ÷10000；其他支出=other ÷10000；合计=收入−成本−其他。列布局按所选年分段：≤2026 为「小计|上一年|当年|1-3季度|10-12月」，≥2027（`FIN_MONTHLY_YEAR`）为「小计|上一年|当年|12个月」
 - `FinanceStats.openAddMonth()` / `addMonthCol()` / `removeMonthCol(key)` — ＋加月份列（localStorage `finance_extra_months` 记忆，仅本浏览器有效）
 - `FinanceStats.renderRevenue()` — ②项目收入明细（只读同步 done 表勾选自营行，21 列含操作列，✏️去修改 跳完成表）；利润合计/收入小计/支出小计 三列数据行与合计行加粗（`.fin-rev-sum{font-weight:700}`，2026-12-22 用户要求，仅页面显示、导出不带样式）
-- `FinanceStats.renderTabs()` / `setTab(t)` / `renderCosts()` — ③成本录入四页签（FIN_TABS：fixed/chain/reimburse/other）
+- `FinanceStats.renderTabs()` / `setTab(t)` / `renderCosts()` — ③成本录入五页签（FIN_TABS：fixed/chain/reimburse/**tax**/other；税费页签 2026-12-30 用户临时需求新增、位于报销费与其他支出之间，groups:null 无分组列、items=税种 datalist 建议可自由输入；fixed 页签内旧「税费」明细项保留兼容历史数据，新税费录 tax 页签）；**finAggregate 口径：成本支出=fixed/chain/reimburse/tax ÷10000（tax 必须列入，漏加则被静默丢弃）**
 - `FinanceStats.addRecord()` / `startEdit(id)` / `saveEdit(id)` / `cancelEdit()` / `deleteRecord(id)` — 成本行内 CRUD（期间选择器仅 全年/月 两档；历史季度记录编辑回显全年、保存转年粒度）
 - `FinanceStats.exportExcel()` / `exportPDF()` — 导出：Excel 单文件三段表（汇总含追加列所见即所得＋收入明细 20 列＋成本明细全页签合并，xlsText 防注入＋BOM）；PDF 打印注入标题「贸易板块利润情况」
 
@@ -180,7 +180,7 @@ invDelete(id)      // DELETE self_invoices?id=eq.{id}
 - 行口径：仅 `profit_included!==false`；板块三分类 自营/咨询/**未分类**（segment 空或其他值）；金额全键口径（有 parseDetail Σincome/Σexpense、无则 actual_revenue/actual_cost 回退；与财务看板②收入明细的模板键口径差异为理论边界）；利润=effProfit；负数红 #e53e3e（`_amtTd` 统一、阈值 -0.005）
 - **孤儿规则**：v=doneTimeVal；v=0（空/不可解析）→ 不进任何年份区块、①下灰字披露「另有未填完成时间 N 条·利润 X 万」（与所选年份无关）；m=0（仅年份）→ 进①②④不进③；未分类 → 只进①④；成本行 finParsePeriod null（坏期间）→ ④排除
 - `_rowFacts(r)` 行归一单源 `{seg,biz,inc,exp,profit,v,y,m}`（四区块与 Excel 共用）；聚合 `_segAgg/_typeAgg/_monthAgg/_costAgg`（页面与导出同函数）
-- 四区块：①板块总览（利润率 `_pct` den≤0→'-'）②类型明细（BIZ_TYPES 序→预设外 zh 序→「(未填)」最后；占比分母=板块小计；map 用 Object.create(null) 防原型键）③月度趋势（固定 12 行；灰字差额利润口径量化两类互斥完备：未分类 X 万＋未填月份 Y 万，**恒等式 ③合计+X+Y=①合计**）④公司整体口径（成本按年归属÷10000；净利润=①合计利润−四项成本）
+- 四区块：①板块总览（利润率 `_pct` den≤0→'-'）②类型明细（BIZ_TYPES 序→预设外 zh 序→「(未填)」最后；占比分母=板块小计；map 用 Object.create(null) 防原型键）③月度趋势（固定 12 行；灰字差额利润口径量化两类互斥完备：未分类 X 万＋未填月份 Y 万，**恒等式 ③合计+X+Y=①合计**）④公司整体口径（成本按年归属÷10000；五行成本=固定/链条/报销/**税费**/其他（税费 2026-12-30 用户临时需求加，_costAgg/renderCompany/exportExcel④段三处同步）；净利润=①合计利润−五项成本）
 - **与财务看板恒等（测试跨模块钉死）**：①自营利润＝看板汇总「项目收入」行「{Y}全年」列——**看板该行历史命名"项目收入"实为 ΣeffProfit 利润口径**（本文档 finAggregate 节早有记载），对账锚点必须用利润不能用收入
 - tfoot 合计/小计全部加粗居中（`#view-profit-report tfoot td` 显式规则——.stats-table 只给 thead/tbody 定了居中）
 - 年份按钮 `.pr-year-btn`（照 fin-year-btn 样式独立类名）：集合=done 年份∪costs 年份∪{当前年,_year}
@@ -281,7 +281,7 @@ CREATE POLICY "允许匿名删除" ON subsidiary_companies FOR DELETE TO anon US
 ```sql
 CREATE TABLE finance_costs (
   id BIGSERIAL PRIMARY KEY,
-  cost_type TEXT NOT NULL DEFAULT 'fixed',   -- fixed=公司固定成本 chain=链条费 reimburse=报销费 other=其他支出
+  cost_type TEXT NOT NULL DEFAULT 'fixed',   -- fixed=公司固定成本 chain=链条费 reimburse=报销费 tax=税费 other=其他支出
   group_name TEXT NOT NULL DEFAULT '',       -- fixed:公司名称 chain:品种(化肥/橡胶…) reimburse/other:留空
   item_name TEXT NOT NULL DEFAULT '',        -- fixed:房租（含水电）/人力成本/代理记账费/税费/其他 chain:链条费/货转仓储费/城投公司利润留存 reimburse:业务招待费/差旅费/礼品… other:自填明细名
   period TEXT NOT NULL DEFAULT '',           -- 年'2025' / 季度'2026-Q1' / 月'2026-10'

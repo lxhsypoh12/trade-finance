@@ -2152,7 +2152,7 @@ document.getElementById(stage+'-save-status').style.display='none';
 
   // ===== 财务看板 =====
   var FINANCE_PWD='XSMYZY';
-  var FIN_TABS={fixed:{label:'公司固定成本',groups:'subs',items:['房租（含水电）','人力成本','代理记账费','税费','其他']},chain:{label:'链条费',groups:['化肥','橡胶'],items:['链条费','货转仓储费','城投公司利润留存']},reimburse:{label:'报销费',groups:null,items:['业务招待费','差旅费','礼品']},other:{label:'其他支出',groups:null,items:null}};
+  var FIN_TABS={fixed:{label:'公司固定成本',groups:'subs',items:['房租（含水电）','人力成本','代理记账费','税费','其他']},chain:{label:'链条费',groups:['化肥','橡胶'],items:['链条费','货转仓储费','城投公司利润留存']},reimburse:{label:'报销费',groups:null,items:['业务招待费','差旅费','礼品']},tax:{label:'税费',groups:null,items:['增值税','企业所得税','城建税及附加','印花税','房产税','城镇土地使用税','其他']},other:{label:'其他支出',groups:null,items:null}};// tax=税费页签 2026-12-30 用户临时需求：位于报销费与其他支出之间；fixed 页签内旧「税费」明细项保留（历史数据兼容），新税费建议录入 tax 页签
   var FIN_REV_HEAD=['序号','项目名称','区域','城投','完成时间','利润合计','收入小计','服务费','存款利息','后置利息','其他收入','支出小计','服务商','贴息/议付','资金占用','担保费','贷款利息','留存利润','手续费','其他支出'];// 收入明细 20 数据列（规格§5.2；页面另有第21列「操作」按钮列，不入导出）
   function finRevRows(done){return(done||[]).filter(function(r){return r.business_segment==='自营'&&r.profit_included!==false})}
   function finRevVals(r){
@@ -2228,7 +2228,7 @@ document.getElementById(stage+'-save-status').style.display='none';
     for(i=0;i<rev.length;i++){var v=effProfit(rev[i]);var ks=finBucketKeys(finDonePeriod(rev[i]),Y,extra);for(j=0;j<ks.length;j++)income[ks[j]]+=v}
     for(i=0;i<costRows.length;i++){
       var c=costRows[i];
-      var tgt=(c.cost_type==='other')?other:((c.cost_type==='fixed'||c.cost_type==='chain'||c.cost_type==='reimburse')?cost:null);
+      var tgt=(c.cost_type==='other')?other:((c.cost_type==='fixed'||c.cost_type==='chain'||c.cost_type==='reimburse'||c.cost_type==='tax')?cost:null);// tax=税费 2026-12-30 并入成本支出行（漏加则新页签金额被静默丢弃）
       if(!tgt)continue;
       var amt=(parseFloat(c.amount)||0)/10000;
       var kc=finBucketKeys(finParsePeriod(c.period),Y,extra);
@@ -3657,7 +3657,7 @@ document.getElementById(stage+'-save-status').style.display='none';
     _renderAll(){this.renderYearBtns();this.renderSeg();this.renderTypes();this.renderMonths();this.renderCompany();},
     // 成本聚合：finParsePeriod 非 null 且 .y===y 归年（年/季/月粒度一律，同 finAggregate 惯例）；amount 元 ÷10000 转万元；坏期间行排除（与看板年份列口径一致）；未知 cost_type 忽略
     _costAgg(y){
-      var out={fixed:0,chain:0,reimburse:0,other:0},i;
+      var out={fixed:0,chain:0,reimburse:0,tax:0,other:0},i;
       for(i=0;i<this._cache.costs.length;i++){
         var c=this._cache.costs[i],p=finParsePeriod(c.period);
         if(!p||p.y!==y)continue;
@@ -3670,12 +3670,13 @@ document.getElementById(stage+'-save-status').style.display='none';
       var aggs=this._segAgg(this._year),tp=0,i;
       for(i=0;i<aggs.length;i++)tp+=aggs[i].profit;
       var ca=this._costAgg(this._year);
-      var net=tp-ca.fixed-ca.chain-ca.reimburse-ca.other;
+      var net=tp-ca.fixed-ca.chain-ca.reimburse-ca.tax-ca.other;
       tb.innerHTML='<thead><tr><th>项目</th><th>金额(万)</th></tr></thead><tbody>'
         +'<tr><td>项目利润合计</td>'+this._amtTd(tp)+'</tr>'
         +'<tr><td>公司固定成本</td>'+this._amtTd(ca.fixed)+'</tr>'
         +'<tr><td>链条费</td>'+this._amtTd(ca.chain)+'</tr>'
         +'<tr><td>报销费</td>'+this._amtTd(ca.reimburse)+'</tr>'
+        +'<tr><td>税费</td>'+this._amtTd(ca.tax)+'</tr>'
         +'<tr><td>其他支出</td>'+this._amtTd(ca.other)+'</tr>'
         +'</tbody><tfoot><tr><td>公司净利润</td>'+this._amtTd(net)+'</tr></tfoot>';
     },
@@ -3823,8 +3824,9 @@ document.getElementById(stage+'-save-status').style.display='none';
       aoa.push(['公司固定成本',n2(ca.fixed)]);
       aoa.push(['链条费',n2(ca.chain)]);
       aoa.push(['报销费',n2(ca.reimburse)]);
+      aoa.push(['税费',n2(ca.tax)]);
       aoa.push(['其他支出',n2(ca.other)]);
-      aoa.push(['公司净利润',n2(tp-ca.fixed-ca.chain-ca.reimburse-ca.other)]);
+      aoa.push(['公司净利润',n2(tp-ca.fixed-ca.chain-ca.reimburse-ca.tax-ca.other)]);
       var out;
       try{
         var ws=X.utils.aoa_to_sheet(aoa);
